@@ -2,10 +2,12 @@ resources:
   jobs:
     adf_fixture_lifecycle_test:
       name: "[${bundle.target}] dbx-adf-migration-profiler fixture lifecycle"
-      description: "Create disposable ADF fixtures, profile all scenarios, and tear them down."
+      description: "Explicit opt-in only: create disposable ADF fixtures, profile all scenarios, and tear them down."
       max_concurrent_runs: 1
       timeout_seconds: 3600
       parameters:
+        - name: fixture_lifecycle_opt_in
+          default: ""
         - name: subscription_id
           default: ""
         - name: location
@@ -34,7 +36,7 @@ resources:
               output_directory: /Workspace/Users/${workspace.current_user.userName}/dbx-adf-migration-profiler-tests/{{job.parameters.run_id}}
               secret_scope: "{{job.parameters.secret_scope}}"
               access_token_secret_key: "{{job.parameters.access_token_secret_key}}"
-              confirm_create: CREATE
+              confirm_create: "{{job.parameters.fixture_lifecycle_opt_in}}"
           environment_key: base
         - task_key: report_supported
           depends_on:

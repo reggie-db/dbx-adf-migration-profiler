@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import asdict, is_dataclass
+from html import escape
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any
@@ -173,13 +174,100 @@ def render_markdown(assessment: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def render_html(assessment: dict[str, Any]) -> str:
+    """Render a self-contained HTML summary for notebook display and sharing."""
+
+    status_counts: dict[str, int] = {}
+    for pipeline in assessment["pipelines"]:
+        status = str(pipeline["status"])
+        status_counts[status] = status_counts.get(status, 0) + 1
+
+    status_labels = {
+        "supported_with_constraints": "Supported with constraints",
+        "manual_redesign": "Manual redesign",
+        "requires_validation": "Requires validation",
+    }
+    status_colors = {
+        "supported_with_constraints": "var(--viz-yellow, #a16207)",
+        "manual_redesign": "var(--viz-red, #b91c1c)",
+        "requires_validation": "var(--viz-blue, #1d4ed8)",
+    }
+    pipeline_rows = "".join(
+        "<tr>"
+        f"<td>{escape(str(row['pipeline_name']))}</td>"
+        f"<td><span class='status' style='color:{status_colors.get(str(row['status']), 'inherit')}'>{escape(status_labels.get(str(row['status']), str(row['status'])))}</span></td>"
+        f"<td>{int(row['observed_objects'])}</td>"
+        f"<td>{int(row['unsupported_objects'])}</td>"
+        "</tr>"
+        for row in assessment["pipelines"]
+    ) or "<tr><td colspan='4'>No pipelines were found. Validate the input export and profiler configuration.</td></tr>"
+
+    def list_items(values: list[str], empty: str) -> str:
+        if not values:
+            return f"<li>{escape(empty)}</li>"
+        return "".join(f"<li>{escape(str(value))}</li>" for value in values)
+
+    strategy = assessment["strategy"]
+    unsupported_types = [
+        *(f"Activity: {value}" for value in assessment["unsupported_activity_types"]),
+        *(f"Dataset: {value}" for value in assessment["unsupported_dataset_types"]),
+    ]
+    return f"""
+<div class="adf-report">
+  <style>
+    .adf-report {{ color: var(--foreground, #111827); background: var(--background, #ffffff); font-family: Arial, sans-serif; line-height: 1.45; max-width: 980px; }}
+    .adf-report * {{ box-sizing: border-box; }}
+    .adf-report .header {{ padding: 4px 48px 14px 0; border-bottom: 1px solid var(--border, #d1d5db); }}
+    .adf-report h2, .adf-report h3 {{ margin: 0; }}
+    .adf-report .muted {{ color: var(--muted-foreground, #6b7280); margin: 4px 0 0; }}
+    .adf-report .cards {{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 16px 0; }}
+    .adf-report .card {{ border: 1px solid var(--border, #d1d5db); border-radius: 8px; padding: 12px; background: var(--surface, #f9fafb); }}
+    .adf-report .value {{ font-size: 24px; font-weight: 700; }}
+    .adf-report .label {{ color: var(--muted-foreground, #6b7280); font-size: 13px; }}
+    .adf-report table {{ width: 100%; border-collapse: collapse; margin: 10px 0 18px; }}
+    .adf-report th, .adf-report td {{ border-bottom: 1px solid var(--border, #d1d5db); padding: 9px 8px; text-align: left; vertical-align: top; }}
+    .adf-report th {{ color: var(--muted-foreground, #6b7280); font-size: 13px; }}
+    .adf-report .status {{ font-weight: 700; }}
+    .adf-report .grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }}
+    .adf-report .panel {{ border: 1px solid var(--border, #d1d5db); border-radius: 8px; padding: 12px; }}
+    .adf-report ul {{ margin: 8px 0 0; padding-left: 20px; }}
+    @media (max-width: 640px) {{ .adf-report .cards, .adf-report .grid {{ grid-template-columns: 1fr; }} }}
+  </style>
+  <div class="header">
+    <h2>ADF migration assessment</h2>
+    <p class="muted">{escape(str(assessment['factory_name']))} · wkmigrate {escape(str(assessment['wkmigrate_version']))} · read-only summary</p>
+  </div>
+  <div class="cards">
+    <div class="card"><div class="value">{len(assessment['pipelines'])}</div><div class="label">Pipelines assessed</div></div>
+    <div class="card"><div class="value">{status_counts.get('supported_with_constraints', 0)}</div><div class="label">Supported with constraints</div></div>
+    <div class="card"><div class="value">{status_counts.get('manual_redesign', 0)}</div><div class="label">Manual redesign</div></div>
+  </div>
+  <h3>Pipeline findings</h3>
+  <table><thead><tr><th>Pipeline</th><th>Assessment</th><th>Observed objects</th><th>Unsupported</th></tr></thead><tbody>{pipeline_rows}</tbody></table>
+  <div class="grid">
+    <div class="panel"><h3>How to proceed</h3><ul>{list_items(strategy.get('next_steps', []), 'Review the assessment evidence.')}</ul></div>
+    <div class="panel"><h3>Unsupported types</h3><ul>{list_items(unsupported_types, 'None observed in this input.')}</ul></div>
+    <div class="panel"><h3>Requires validation</h3><ul>{list_items(strategy.get('requires_validation', []), 'No pipelines are currently waiting on validation.')}</ul></div>
+    <div class="panel"><h3>Manual redesign</h3><ul>{list_items(strategy.get('manual_redesign', []), 'No pipelines are currently marked for manual redesign.')}</ul></div>
+  </div>
+  <div class="panel" style="margin-top:14px"><h3>Interpretation limits</h3><ul>{list_items(assessment['limitations'], 'No limitations recorded.')}</ul></div>
+</div>
+""".strip()
+
+
 def write_assessment(assessment: dict[str, Any], output_directory: str | Path) -> dict[str, str]:
-    """Write sanitized Markdown and JSON outputs."""
+    """Write sanitized HTML, Markdown, and JSON outputs."""
 
     output_path = Path(output_directory).expanduser()
     output_path.mkdir(parents=True, exist_ok=True)
     json_path = output_path / "assessment.json"
     markdown_path = output_path / "assessment.md"
+    html_path = output_path / "assessment.html"
     json_path.write_text(json.dumps(assessment, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     markdown_path.write_text(render_markdown(assessment), encoding="utf-8")
-    return {"assessment_json": str(json_path), "assessment_markdown": str(markdown_path)}
+    html_path.write_text(render_html(assessment) + "\n", encoding="utf-8")
+    return {
+        "assessment_html": str(html_path),
+        "assessment_json": str(json_path),
+        "assessment_markdown": str(markdown_path),
+    }

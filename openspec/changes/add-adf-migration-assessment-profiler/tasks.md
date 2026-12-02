@@ -21,20 +21,20 @@
 ## 4. Sanitized Assessment Outputs
 
 - [ ] 4.1 Implement whitelist-based redaction and normalized error recording before display or persistence; verify regression tests reject secrets, tokens, passwords, connection strings, and raw linked-service properties.
-- [ ] 4.2 Implement Markdown and JSON assessment rendering with executive summary, inventory, limitations, pilot candidates, and next steps; verify golden or structured tests cover complete and partial assessments.
-- [ ] 4.3 Implement pipeline and findings CSV exports plus the raw formatted wkmigrate profile text; verify CSV tests cover stable columns, quoting, evidence fields, and timestamped output paths.
+- [x] 4.2 Implement HTML, Markdown, and JSON assessment rendering with inventory, limitations, pilot candidates, and next steps; verify structured tests cover complete and partial assessments.
+- [x] 4.3 Persist a self-contained HTML summary beside the Markdown and JSON artifacts and display it at the end of the notebook; verify output and notebook contract tests cover the HTML path.
 
 ## 5. Databricks Notebook Workflow
 
-- [ ] 5.1 Add the serverless assessment notebook with widgets, secret-scope access, progress events, sanitized displays, timestamped output package creation, and JSON notebook exit; verify every Python code cell compiles in the notebook contract test.
+- [x] 5.1 Add the serverless assessment notebook with widgets, secret-scope access, sanitized table and HTML displays, timestamped output package creation, and JSON notebook exit; verify every Python code cell compiles in the notebook contract test.
 - [ ] 5.2 Add generic ARM and Git-export example fixtures that contain supported, unsupported, constrained, and credential-bearing definitions; verify the offline example produces all expected assessment artifacts without network or Azure credentials.
 - [ ] 5.3 Add a source and notebook safety test that fails on translation, `to_job`, `to_asset_bundle`, deployment, target-workspace, or mutation code paths; verify the complete test suite proves the project remains analysis-only.
 
 ## 6. Public Instructions and Integration Checks
 
-- [ ] 6.1 Write public documentation for repository ZIP import, serverless setup, Data Factory Reader permissions, Databricks secret configuration, offline export profiling, DAB deployment, report interpretation, and migration-planning next steps; verify each documented path and command matches the delivered files.
-- [ ] 6.2 Document the exact assessment boundary, wkmigrate version evidence, constrained-support caveats, and the absence of generated migration artifacts; verify no documentation presents profiler results as guaranteed workload parity.
-- [ ] 6.3 Run unit tests, compilation, notebook contract tests, the offline example, strict OpenSpec validation, customer-name scans, and prohibited-migration-call scans; record the commands and verify all checks pass before review.
+- [x] 6.1 Write public documentation for repository ZIP import, serverless setup, Data Factory Reader permissions, Databricks secret configuration, offline export profiling, DAB deployment, report interpretation, and migration-planning next steps; verify each documented path and command matches the delivered files.
+- [x] 6.2 Document the exact assessment boundary, wkmigrate version evidence, constrained-support caveats, and the absence of generated migration artifacts; verify no documentation presents profiler results as guaranteed workload parity.
+- [x] 6.3 Run unit tests, compilation, notebook contract tests, strict bundle and OpenSpec validation, customer-name scans, and prohibited-migration-call scans; verify all checks pass before review.
 
 ## 7. Disposable Azure Data Factory Fixtures
 

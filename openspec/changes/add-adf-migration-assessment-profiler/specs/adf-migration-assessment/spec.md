@@ -52,11 +52,11 @@ The system SHALL base support classifications on the installed wkmigrate profile
 - **THEN** it marks the finding as unknown or requires validation rather than assuming support
 
 ### Requirement: Generate a migration-readiness package
-The system SHALL write human-readable Markdown and machine-readable JSON and CSV outputs that summarize readiness without generating migration artifacts.
+The system SHALL write a self-contained HTML summary, human-readable Markdown, and machine-readable JSON that summarize readiness without generating migration artifacts.
 
 #### Scenario: Successful report generation
 - **WHEN** profiling completes
-- **THEN** the output package includes an executive summary, object inventory, unsupported-type lists, per-pipeline complexity, dataset-to-linked-service mappings, integration-runtime observations, findings, and recommended next steps
+- **THEN** the output package includes HTML, Markdown, and JSON with pipeline findings, object inventory, unsupported-type lists, limitations, and recommended next steps, and the notebook displays the HTML summary
 
 #### Scenario: Partial profiling failure
 - **WHEN** one resource cannot be read or classified but the remaining factory can be assessed
@@ -103,6 +103,10 @@ The project SHALL provide a separate sample-generation notebook that creates dis
 - **WHEN** the create confirmation is absent or incorrect
 - **THEN** the notebook fails before any Azure write request
 
+#### Scenario: Bundle lifecycle run without explicit opt-in
+- **WHEN** the fixture lifecycle job is invoked without `fixture_lifecycle_opt_in=CREATE`
+- **THEN** setup fails before any Azure write request
+
 #### Scenario: Public repository inspection
 - **WHEN** tracked files are inspected
 - **THEN** no tenant, subscription, account, credential, or environment-specific resource value is present
@@ -148,7 +152,7 @@ The system SHALL exclude secret values, connection strings, tokens, passwords, a
 - **THEN** the report retains only the non-secret service type and structural information needed for migration assessment
 
 #### Scenario: Report review
-- **WHEN** a user opens any generated Markdown, JSON, or CSV artifact
+- **WHEN** a user opens any generated HTML, Markdown, or JSON artifact
 - **THEN** no authentication secret or complete connection string is present
 
 ### Requirement: Provide repeatable public instructions

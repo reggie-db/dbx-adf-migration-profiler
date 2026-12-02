@@ -8,6 +8,7 @@ from dbx_adf_migration_profiler.azure_samples import (
     SampleEnvironmentConfig,
     build_sample_plan,
     create_sample_environment,
+    render_fixture_html,
     teardown_sample_environment,
     write_fixture_artifacts,
 )
@@ -135,6 +136,18 @@ class AzureSamplePlanTest(unittest.TestCase):
         result = teardown_sample_environment(client, self.config, confirmation="DELETE")
         self.assertEqual(result["status"], "resource_group_absent")
         self.assertFalse(result["deleted"])
+
+    def test_fixture_html_is_non_secret_and_operation_specific(self) -> None:
+        setup_html = render_fixture_html(
+            {"factories": [{}, {}, {}], "resource_group_mode": "existing", "run_id": "test-123"},
+            operation="setup",
+        )
+        teardown_html = render_fixture_html(
+            {"deleted": True, "verified_resource_count": 3, "resource_group_deleted": False, "run_id": "test-123"},
+            operation="teardown",
+        )
+        self.assertIn("Created 3 disposable factories", setup_html)
+        self.assertIn("Resource group deleted: no", teardown_html)
 
     def test_teardown_requires_exact_confirmation(self) -> None:
         client = FakeAzureClient()

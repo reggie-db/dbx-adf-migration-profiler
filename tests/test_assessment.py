@@ -2,7 +2,7 @@ import unittest
 from dataclasses import dataclass, field
 from tempfile import TemporaryDirectory
 
-from dbx_adf_migration_profiler.assessment import build_assessment, render_markdown, write_assessment
+from dbx_adf_migration_profiler.assessment import build_assessment, render_html, render_markdown, write_assessment
 
 
 @dataclass
@@ -57,6 +57,10 @@ class AssessmentTest(unittest.TestCase):
         self.assertEqual(assessment["strategy"]["requires_validation"], ["supported"])
         self.assertEqual(assessment["unsupported_activity_types"], ["Wait"])
         self.assertIn("does not translate", render_markdown(assessment))
+        html = render_html(assessment)
+        self.assertIn("ADF migration assessment", html)
+        self.assertIn("Manual redesign", html)
+        self.assertNotIn("<script", html)
 
     def test_writes_markdown_and_json(self) -> None:
         assessment = {
@@ -70,6 +74,7 @@ class AssessmentTest(unittest.TestCase):
         }
         with TemporaryDirectory() as directory:
             outputs = write_assessment(assessment, directory)
+            self.assertTrue(outputs["assessment_html"].endswith("assessment.html"))
             self.assertTrue(outputs["assessment_json"].endswith("assessment.json"))
             self.assertTrue(outputs["assessment_markdown"].endswith("assessment.md"))
 

@@ -8,6 +8,7 @@ ROOT = Path(__file__).parents[1]
 CREATE_NOTEBOOK = ROOT / "notebooks" / "create_sample_adfs.ipynb"
 TEARDOWN_NOTEBOOK = ROOT / "notebooks" / "teardown_sample_adfs.ipynb"
 PROFILE_NOTEBOOK = ROOT / "notebooks" / "profile_adf_migration.ipynb"
+LIFECYCLE_JOB = ROOT / "resources" / "adf_fixture_lifecycle.job.yml"
 UUID_PATTERN = re.compile(r"\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b", re.IGNORECASE)
 
 
@@ -18,11 +19,19 @@ def notebook_source(path: Path) -> tuple[dict, list[str], str]:
 
 
 class NotebookContractTest(unittest.TestCase):
+    def test_fixture_lifecycle_job_requires_explicit_opt_in(self) -> None:
+        source = LIFECYCLE_JOB.read_text(encoding="utf-8")
+        self.assertIn("Explicit opt-in only", source)
+        self.assertIn("- name: fixture_lifecycle_opt_in\n          default: \"\"", source)
+        self.assertIn('confirm_create: "{{job.parameters.fixture_lifecycle_opt_in}}"', source)
+
     def test_profile_notebook_remains_read_only(self) -> None:
         notebook, cells, source = notebook_source(PROFILE_NOTEBOOK)
         self.assertEqual(notebook["nbformat"], 4)
         self.assertIn("run_profile(", source)
         self.assertIn("build_assessment(", source)
+        self.assertIn("displayHTML(HTML_SUMMARY)", source)
+        self.assertIn('OUTPUTS["assessment_html"]', source)
         for prohibited in ("to_job(", "to_asset_bundle(", "create_sample_environment(", "delete_resource_group("):
             self.assertNotIn(prohibited, source)
         self.assertIsNone(UUID_PATTERN.search(source))
@@ -34,6 +43,7 @@ class NotebookContractTest(unittest.TestCase):
         self.assertEqual(notebook["nbformat"], 4)
         self.assertIn('"confirm_create": ""', source)
         self.assertIn('confirmation=CONFIG["confirm_create"]', source)
+        self.assertIn('render_fixture_html(RESULT, operation="setup")', source)
         self.assertIn("AZURE_SUBSCRIPTION_ID", source)
         self.assertIsNone(UUID_PATTERN.search(source))
         for index, cell in enumerate(cells, start=1):
@@ -44,6 +54,7 @@ class NotebookContractTest(unittest.TestCase):
         self.assertEqual(notebook["nbformat"], 4)
         self.assertIn('"confirm_delete": ""', source)
         self.assertIn('confirmation=CONFIG["confirm_delete"]', source)
+        self.assertIn('render_fixture_html(RESULT, operation="teardown")', source)
         self.assertIn("AZURE_SUBSCRIPTION_ID", source)
         self.assertIsNone(UUID_PATTERN.search(source))
         for index, cell in enumerate(cells, start=1):

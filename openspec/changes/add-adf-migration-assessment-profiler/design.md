@@ -11,7 +11,7 @@ wkmigrate already owns ADF discovery, support registries, and profiling for thre
 **Goals:**
 
 - Make wkmigrate profiling easy to configure and run from a Databricks notebook or DAB job.
-- Convert the structured profile into evidence-backed Markdown, JSON, and CSV assessment artifacts.
+- Convert the structured profile into evidence-backed HTML, Markdown, and JSON assessment artifacts.
 - Explain what is directly supported, constrained, unsupported, or unresolved and connect those findings to a phased migration strategy.
 - Keep all outputs sanitized and suitable for sharing during migration planning.
 - Provide optional disposable ADF fixtures that exercise supported, constrained, and unsupported assessment results without using customer resources.
@@ -64,11 +64,9 @@ Each run will create a timestamped directory containing:
 
 - `assessment.md`: human-readable executive summary, inventory, limitations, pilot candidates, and phased next steps.
 - `assessment.json`: complete sanitized normalized model, run configuration without secrets, installed wkmigrate version, and error records.
-- `pipeline_assessment.csv`: one row per pipeline with counts, support percentages, complexity band, blocking findings, and pilot candidacy.
-- `findings.csv`: one row per unsupported, constrained, or unresolved finding with evidence and recommended investigation.
-- `profile.txt`: wkmigrate's human-readable profile for direct comparison.
+- `assessment.html`: self-contained visual summary for notebook display and sharing.
 
-The notebook will display the summary tables and return a JSON run summary containing output paths and counts.
+The notebook will display the HTML summary and return a JSON run summary containing output paths and counts.
 
 **Rationale:** The package supports executive review, engineering follow-up, and programmatic analysis without creating migration artifacts.
 
@@ -93,7 +91,7 @@ Application code will import only profiler and profile-model modules from wkmigr
 
 ### Isolate disposable Azure fixtures from assessment execution
 
-Sample creation and teardown will be separate notebooks and helper functions. The assessment notebook remains read-only and never imports the fixture mutation helpers. Creation requires the exact `CREATE` confirmation; teardown requires the exact `DELETE` confirmation.
+Sample creation and teardown will be separate notebooks and helper functions. The assessment notebook remains read-only and never imports the fixture mutation helpers. Creation requires the exact `CREATE` confirmation; teardown requires the exact `DELETE` confirmation. The bundle lifecycle job passes the creation confirmation only when the caller supplies `fixture_lifecycle_opt_in=CREATE`.
 
 Each run uses a dedicated resource group with a configurable generic prefix and a generated or user-supplied run ID by default. When a subscription cannot create another resource group, the user may explicitly select an existing non-production test resource group. Every top-level fixture uses these tags; the dedicated resource group uses them as well:
 

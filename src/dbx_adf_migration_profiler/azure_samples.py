@@ -11,6 +11,7 @@ import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from html import escape
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -367,6 +368,34 @@ def write_fixture_artifacts(
     completed_manifest = {**manifest, "arm_template_paths": templates}
     manifest_path = write_manifest(completed_manifest, output_path / f"adf-fixture-{config.run_id}.json")
     return {**completed_manifest, "manifest_path": str(manifest_path)}
+
+
+def render_fixture_html(result: dict[str, Any], *, operation: str) -> str:
+    """Render a compact, non-secret fixture operation receipt."""
+
+    title = "ADF fixture setup" if operation == "setup" else "ADF fixture teardown"
+    if operation == "setup":
+        status = f"Created {len(result.get('factories') or [])} disposable factories"
+        details = [
+            f"Mode: {result.get('resource_group_mode', 'dedicated')}",
+            f"Run ID: {result.get('run_id', '')}",
+            "No pipelines or triggers were started.",
+        ]
+    else:
+        status = "Fixture cleanup completed" if result.get("deleted") else "No fixture resources required cleanup"
+        details = [
+            f"Verified resources: {result.get('verified_resource_count', 0)}",
+            f"Resource group deleted: {'yes' if result.get('resource_group_deleted') else 'no'}",
+            f"Run ID: {result.get('run_id', '')}",
+        ]
+    items = "".join(f"<li>{escape(str(item))}</li>" for item in details)
+    return f"""
+<div style="color:var(--foreground,#111827);background:var(--surface,#f9fafb);border:1px solid var(--border,#d1d5db);border-radius:8px;padding:16px;max-width:760px;font-family:Arial,sans-serif">
+  <h2 style="margin:0 48px 4px 0">{escape(title)}</h2>
+  <p style="margin:0;color:var(--muted-foreground,#6b7280)">{escape(status)}</p>
+  <ul style="margin:12px 0 0;padding-left:20px">{items}</ul>
+</div>
+""".strip()
 
 
 class AzureRestClient:
