@@ -1,0 +1,91 @@
+resources:
+  jobs:
+    adf_fixture_lifecycle_test:
+      name: "[${bundle.target}] dbx-adf-migration-profiler fixture lifecycle"
+      description: "Create disposable ADF fixtures, profile all scenarios, and tear them down."
+      max_concurrent_runs: 1
+      timeout_seconds: 3600
+      parameters:
+        - name: subscription_id
+          default: ""
+        - name: location
+          default: eastus
+        - name: run_id
+          default: replace-me
+        - name: resource_group_prefix
+          default: dbx-adf-profiler
+        - name: secret_scope
+          default: ""
+        - name: access_token_secret_key
+          default: ""
+      tasks:
+        - task_key: setup_fixtures
+          notebook_task:
+            notebook_path: ../notebooks/create_sample_adfs.ipynb
+            base_parameters:
+              subscription_id: "{{job.parameters.subscription_id}}"
+              location: "{{job.parameters.location}}"
+              resource_group_prefix: "{{job.parameters.resource_group_prefix}}"
+              run_id: "{{job.parameters.run_id}}"
+              expires_hours: "8"
+              output_directory: /Workspace/Users/${workspace.current_user.userName}/dbx-adf-migration-profiler-tests/{{job.parameters.run_id}}
+              secret_scope: "{{job.parameters.secret_scope}}"
+              access_token_secret_key: "{{job.parameters.access_token_secret_key}}"
+              confirm_create: CREATE
+          environment_key: base
+        - task_key: report_supported
+          depends_on:
+            - task_key: setup_fixtures
+          notebook_task:
+            notebook_path: ../notebooks/profile_adf_migration.ipynb
+            base_parameters:
+              mode: arm_template
+              arm_template_path: /Workspace/Users/${workspace.current_user.userName}/dbx-adf-migration-profiler-tests/{{job.parameters.run_id}}/arm-supported.json
+              output_directory: /Workspace/Users/${workspace.current_user.userName}/dbx-adf-migration-profiler-tests/{{job.parameters.run_id}}/report-supported
+          environment_key: wkmigrate
+        - task_key: report_constrained
+          depends_on:
+            - task_key: setup_fixtures
+          notebook_task:
+            notebook_path: ../notebooks/profile_adf_migration.ipynb
+            base_parameters:
+              mode: arm_template
+              arm_template_path: /Workspace/Users/${workspace.current_user.userName}/dbx-adf-migration-profiler-tests/{{job.parameters.run_id}}/arm-constrained.json
+              output_directory: /Workspace/Users/${workspace.current_user.userName}/dbx-adf-migration-profiler-tests/{{job.parameters.run_id}}/report-constrained
+          environment_key: wkmigrate
+        - task_key: report_unsupported
+          depends_on:
+            - task_key: setup_fixtures
+          notebook_task:
+            notebook_path: ../notebooks/profile_adf_migration.ipynb
+            base_parameters:
+              mode: arm_template
+              arm_template_path: /Workspace/Users/${workspace.current_user.userName}/dbx-adf-migration-profiler-tests/{{job.parameters.run_id}}/arm-unsupported.json
+              output_directory: /Workspace/Users/${workspace.current_user.userName}/dbx-adf-migration-profiler-tests/{{job.parameters.run_id}}/report-unsupported
+          environment_key: wkmigrate
+        - task_key: teardown_fixtures
+          depends_on:
+            - task_key: report_supported
+            - task_key: report_constrained
+            - task_key: report_unsupported
+          run_if: ALL_DONE
+          notebook_task:
+            notebook_path: ../notebooks/teardown_sample_adfs.ipynb
+            base_parameters:
+              subscription_id: "{{job.parameters.subscription_id}}"
+              location: "{{job.parameters.location}}"
+              resource_group_prefix: "{{job.parameters.resource_group_prefix}}"
+              run_id: "{{job.parameters.run_id}}"
+              secret_scope: "{{job.parameters.secret_scope}}"
+              access_token_secret_key: "{{job.parameters.access_token_secret_key}}"
+              confirm_delete: DELETE
+          environment_key: base
+      environments:
+        - environment_key: base
+          spec:
+            client: "4"
+        - environment_key: wkmigrate
+          spec:
+            client: "4"
+            dependencies:
+              - "wkmigrate @ git+https://github.com/ghanse/wkmigrate.git@68ffd0d0981369b356d56d6697b91032e51571b0"

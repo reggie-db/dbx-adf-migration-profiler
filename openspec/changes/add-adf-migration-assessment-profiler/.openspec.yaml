@@ -1,0 +1,5 @@
+schema: spec-driven
+created: 2026-12-02
+goal: Provide a repeatable assessment workflow that inventories ADF assets,
+  explains supported and unsupported constructs, and recommends a migration
+  strategy while guaranteeing no migration side effects.

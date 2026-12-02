@@ -1,0 +1,54 @@
+import json
+import re
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).parents[1]
+CREATE_NOTEBOOK = ROOT / "notebooks" / "create_sample_adfs.ipynb"
+TEARDOWN_NOTEBOOK = ROOT / "notebooks" / "teardown_sample_adfs.ipynb"
+PROFILE_NOTEBOOK = ROOT / "notebooks" / "profile_adf_migration.ipynb"
+UUID_PATTERN = re.compile(r"\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b", re.IGNORECASE)
+
+
+def notebook_source(path: Path) -> tuple[dict, list[str], str]:
+    notebook = json.loads(path.read_text(encoding="utf-8"))
+    cells = ["".join(cell["source"]) for cell in notebook["cells"] if cell["cell_type"] == "code"]
+    return notebook, cells, "\n".join(cells)
+
+
+class NotebookContractTest(unittest.TestCase):
+    def test_profile_notebook_remains_read_only(self) -> None:
+        notebook, cells, source = notebook_source(PROFILE_NOTEBOOK)
+        self.assertEqual(notebook["nbformat"], 4)
+        self.assertIn("run_profile(", source)
+        self.assertIn("build_assessment(", source)
+        for prohibited in ("to_job(", "to_asset_bundle(", "create_sample_environment(", "delete_resource_group("):
+            self.assertNotIn(prohibited, source)
+        self.assertIsNone(UUID_PATTERN.search(source))
+        for index, cell in enumerate(cells, start=1):
+            compile(cell, f"{PROFILE_NOTEBOOK.name}:cell-{index}", "exec")
+
+    def test_create_notebook_is_guarded_and_environment_neutral(self) -> None:
+        notebook, cells, source = notebook_source(CREATE_NOTEBOOK)
+        self.assertEqual(notebook["nbformat"], 4)
+        self.assertIn('"confirm_create": ""', source)
+        self.assertIn('confirmation=CONFIG["confirm_create"]', source)
+        self.assertIn("AZURE_SUBSCRIPTION_ID", source)
+        self.assertIsNone(UUID_PATTERN.search(source))
+        for index, cell in enumerate(cells, start=1):
+            compile(cell, f"{CREATE_NOTEBOOK.name}:cell-{index}", "exec")
+
+    def test_teardown_notebook_is_guarded_and_environment_neutral(self) -> None:
+        notebook, cells, source = notebook_source(TEARDOWN_NOTEBOOK)
+        self.assertEqual(notebook["nbformat"], 4)
+        self.assertIn('"confirm_delete": ""', source)
+        self.assertIn('confirmation=CONFIG["confirm_delete"]', source)
+        self.assertIn("AZURE_SUBSCRIPTION_ID", source)
+        self.assertIsNone(UUID_PATTERN.search(source))
+        for index, cell in enumerate(cells, start=1):
+            compile(cell, f"{TEARDOWN_NOTEBOOK.name}:cell-{index}", "exec")
+
+
+if __name__ == "__main__":
+    unittest.main()

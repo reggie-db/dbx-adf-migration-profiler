@@ -1,0 +1,29 @@
+resources:
+  jobs:
+    adf_migration_profiler:
+      name: "[${bundle.target}] dbx-adf-migration-profiler"
+      description: "Generate a read-only ADF migration-readiness summary."
+      max_concurrent_runs: 1
+      timeout_seconds: 1800
+      tasks:
+        - task_key: profile_adf
+          notebook_task:
+            notebook_path: ../notebooks/profile_adf_migration.ipynb
+            base_parameters:
+              mode: arm_template
+              arm_template_path: ""
+              git_export_path: ""
+              subscription_id: ""
+              resource_group_name: ""
+              factory_name: ""
+              output_directory: /tmp/dbx-adf-migration-profiler
+              secret_scope: ""
+              tenant_id_secret_key: ""
+              client_id_secret_key: ""
+              client_secret_secret_key: ""
+          environment_key: serverless
+      environments:
+        - environment_key: serverless
+          spec:
+            client: "4"
+
