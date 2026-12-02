@@ -43,9 +43,10 @@ class StaticTokenCredential:
     access_token: str
 
     def get_token(self, *_scopes: str, **_kwargs: Any) -> StaticToken:
-        if not self.access_token:
+        access_token = self.access_token.strip()
+        if not access_token:
             raise ValueError("access_token is required")
-        return StaticToken(self.access_token)
+        return StaticToken(access_token)
 
 
 class AzureFixtureClient(Protocol):

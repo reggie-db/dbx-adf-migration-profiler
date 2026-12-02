@@ -6,6 +6,7 @@ from dbx_adf_migration_profiler.azure_samples import (
     PURPOSE,
     FixtureSafetyError,
     SampleEnvironmentConfig,
+    StaticTokenCredential,
     build_sample_plan,
     create_sample_environment,
     render_fixture_html,
@@ -79,6 +80,10 @@ class AzureSamplePlanTest(unittest.TestCase):
         self.assertEqual(activities["supported"]["type"], "SetVariable")
         self.assertEqual(activities["constrained"]["type"], "ForEach")
         self.assertEqual(activities["unsupported"]["type"], "Wait")
+
+    def test_static_token_credential_strips_secret_store_newlines(self) -> None:
+        credential = StaticTokenCredential("  token-value\n")
+        self.assertEqual(credential.get_token().token, "token-value")
 
     def test_create_requires_exact_confirmation_before_writes(self) -> None:
         client = FakeAzureClient()
