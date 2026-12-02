@@ -98,7 +98,11 @@ def build_assessment(profile: Any, installed_version: str) -> dict[str, Any]:
     unsupported_dataset_types = sorted(raw.get("unsupported_dataset_types") or [])
     direct_candidates = [row["pipeline_name"] for row in pipeline_rows if row["status"] == "supported_with_constraints"]
     manual_candidates = [row["pipeline_name"] for row in pipeline_rows if row["status"] == "manual_redesign"]
-    unresolved_candidates = [row["pipeline_name"] for row in pipeline_rows if row["status"] == "requires_validation"]
+    validation_candidates = [
+        row["pipeline_name"]
+        for row in pipeline_rows
+        if row["status"] in {"supported_with_constraints", "requires_validation"}
+    ]
 
     return {
         "factory_name": raw.get("factory_name", "Unknown"),
@@ -120,7 +124,7 @@ def build_assessment(profile: Any, installed_version: str) -> dict[str, Any]:
         "strategy": {
             "pilot_candidates": direct_candidates,
             "manual_redesign": manual_candidates,
-            "requires_validation": unresolved_candidates,
+            "requires_validation": validation_candidates,
             "next_steps": [
                 "Validate property-level constraints before selecting a pilot.",
                 "Start with a low-complexity pipeline that has no unsupported objects.",

@@ -53,6 +53,8 @@ class AssessmentTest(unittest.TestCase):
         assessment = build_assessment(profile, "0.1.0")
         self.assertEqual(assessment["pipelines"][0]["status"], "supported_with_constraints")
         self.assertEqual(assessment["pipelines"][1]["status"], "manual_redesign")
+        self.assertEqual(assessment["strategy"]["pilot_candidates"], ["supported"])
+        self.assertEqual(assessment["strategy"]["requires_validation"], ["supported"])
         self.assertEqual(assessment["unsupported_activity_types"], ["Wait"])
         self.assertIn("does not translate", render_markdown(assessment))
 
