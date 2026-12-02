@@ -119,12 +119,25 @@ class PlannerTest(unittest.TestCase):
         markdown = "\n\n".join(REQUIRED_PLAN_HEADINGS)
         markdown += (
             "\n\n### WP-01: Work\n- [ ] Create secret scope translation-diagnostic_credentials_scope\n"
-            "- Validate with `databricks jobs create --json job.json`"
+            "- Validate with `databricks jobs create --json job.json`\n"
+            "1. Provision a workspace for the migration.\n"
+            "| Blocker | Required action |\n"
+            "| --- | --- |\n"
+            "| Missing target | Discover or provision a workspace. |"
         )
         violations = _plan_contract_violations(markdown)
         self.assertIn("mutating platform command", violations)
         self.assertIn("unapproved cloud resource task", violations)
         self.assertIn("diagnostic-derived target identifier", violations)
+
+    def test_plan_contract_rejects_invented_dry_run_commands(self) -> None:
+        markdown = "\n\n".join(REQUIRED_PLAN_HEADINGS)
+        markdown += (
+            "\n\n### WP-01: Validate artifacts\n"
+            "- [ ] Run `databricks jobs submit --dry-run` if available."
+        )
+
+        self.assertIn("hypothetical validation command", _plan_contract_violations(markdown))
 
     def test_plan_contract_allows_resource_creation_as_an_approval_blocker(self) -> None:
         markdown = "\n\n".join(REQUIRED_PLAN_HEADINGS)

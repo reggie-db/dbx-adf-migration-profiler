@@ -69,10 +69,11 @@ implementation work package, evidence status, and blocker. Mark claims and recom
 validation. Include generated-code and automated translation diagnostic observations when present without naming the diagnostic
 library. Unknown target-workspace choices must become explicit blockers and discovery tasks, not invented architecture. Target
 artifact paths may be proposed only when labelled inferred and configurable. Validation commands must be syntactically plausible,
-non-mutating checks such as compilation, unit tests, bundle validation, schema comparison, or dry-run inspection. Do not include
-commands that create, update, run, stop, or delete cloud or Databricks resources. The output is a plan only; do not generate,
-deploy, execute, or claim completion of migration artifacts. A translation diagnostic may establish observed generated content,
-but it cannot confirm a future Databricks target pattern, resource, or orchestration design."""
+non-mutating checks such as compilation, unit tests, bundle validation, or schema comparison. Do not invent CLI flags or qualify
+a command with phrases such as "if available"; use a concrete manual validation procedure when the evidence does not establish a
+real non-mutating command. Do not include commands that create, update, run, stop, or delete cloud or Databricks resources. The
+output is a plan only; do not generate, deploy, execute, or claim completion of migration artifacts. A translation diagnostic may
+establish observed generated content, but it cannot confirm a future Databricks target pattern, resource, or orchestration design."""
 
 REVIEW_REQUEST = """Audit and rewrite the draft implementation plan against the supplied evidence.
 
@@ -95,6 +96,8 @@ Rules:
 - Treat generated translation code as diagnostic evidence. Do not instruct an agent to save it exactly, deploy it, or treat it as
   the implementation source of truth.
 - Keep validation commands non-mutating. Remove commands that create, update, run, stop, or delete cloud or Databricks resources.
+- Remove invented CLI flags and conditional commands described as available only hypothetically. Use concrete manual review when
+  no verified non-mutating command is established by the evidence.
 - Keep execution, cutover, source-trigger changes, resource creation, and resource deletion outside the plan as approval gates.
 - Limit work-package deliverables to proposed repository files, configuration schemas, tests, mapping specifications, and
   non-mutating validators. Move workspace, job, compute, secret, network, schedule, and source-system provisioning to blockers.
@@ -150,11 +153,16 @@ FORBIDDEN_PLAN_PATTERNS = (
     (
         "unapproved cloud resource task",
         re.compile(
-            r"^\s*-\s*(?:\[\s*\]\s*)?(?:create|provision|deploy|import|delete)\s+"
+            r"(?:^\s*(?:[-*+]|\d+\.)\s*(?:\[\s*\]\s*)?|\|\s*)"
+            r"(?:discover\s+or\s+)?(?:create|provision|deploy|import|delete)\s+"
             r"(?:an?\s+|the\s+)?(?:databricks\s+)?"
             r"(?:secret\s+scope|cluster|job|workspace|schedule)\b",
             re.IGNORECASE | re.MULTILINE,
         ),
+    ),
+    (
+        "hypothetical validation command",
+        re.compile(r"\bdatabricks\b[^\n`]*--dry-run\b|\bif available\b", re.IGNORECASE),
     ),
     ("diagnostic-derived target identifier", re.compile(r"translation-diagnostic[_-]credentials", re.IGNORECASE)),
     (
@@ -519,6 +527,11 @@ def _contract_correction_guidance(violations: list[str]) -> str:
         guidance.append(
             "Replace cloud resource provisioning work with a repository artifact that defines configurable desired state, plus "
             "tests and a future approval gate. Do not instruct the agent to mutate a workspace or source system."
+        )
+    if "hypothetical validation command" in violations:
+        guidance.append(
+            "Remove invented or conditional CLI commands and flags. Replace them with an existing non-mutating validation command "
+            "supported by the evidence, or a concrete manual review procedure that does not mutate any platform resource."
         )
     if "diagnostic-derived target identifier" in violations:
         guidance.append(
