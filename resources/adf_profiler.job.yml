@@ -2,7 +2,7 @@ resources:
   jobs:
     adf_migration_profiler:
       name: "[${bundle.target}] dbx-adf-migration-profiler"
-      description: "Generate a read-only ADF migration-readiness summary."
+      description: "Collect complete sanitized ADF evidence and generate an LLM code-agent implementation plan."
       max_concurrent_runs: 1
       timeout_seconds: 1800
       tasks:
@@ -17,6 +17,13 @@ resources:
               resource_group_name: ""
               factory_name: ""
               output_directory: /tmp/dbx-adf-migration-profiler
+              history_days: "30"
+              max_pipeline_runs: "200"
+              max_activity_runs: "1000"
+              model_endpoint: ""
+              model_max_tokens: "12000"
+              model_chunk_characters: "120000"
+              generate_plan: "true"
               secret_scope: ""
               tenant_id_secret_key: ""
               client_id_secret_key: ""
@@ -26,4 +33,9 @@ resources:
         - environment_key: serverless
           spec:
             client: "4"
+            dependencies:
+              - "wkmigrate @ git+https://github.com/ghanse/wkmigrate.git@68ffd0d0981369b356d56d6697b91032e51571b0"
+              - "azure-identity>=1.16.1,<2"
+              - "azure-mgmt-datafactory>=9.0.0,<10"
+              - "databricks-sdk>=0.20.0,<1"
 

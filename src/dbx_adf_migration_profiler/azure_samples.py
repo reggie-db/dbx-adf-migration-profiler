@@ -140,6 +140,41 @@ def build_sample_plan(config: SampleEnvironmentConfig, *, now: datetime | None =
                         "name": "set_status",
                         "type": "SetVariable",
                         "typeProperties": {"variableName": "status", "value": "ready"},
+                    },
+                    {
+                        "name": "copy_landing_to_curated",
+                        "type": "Copy",
+                        "dependsOn": [
+                            {
+                                "activity": "set_status",
+                                "dependencyConditions": ["Succeeded"],
+                            }
+                        ],
+                        "policy": {
+                            "timeout": "0.01:00:00",
+                            "retry": 2,
+                            "retryIntervalInSeconds": 30,
+                        },
+                        "inputs": [
+                            {"referenceName": "landing_delimited", "type": "DatasetReference"}
+                        ],
+                        "outputs": [
+                            {"referenceName": "curated_parquet", "type": "DatasetReference"}
+                        ],
+                        "typeProperties": {
+                            "source": {"type": "DelimitedTextSource"},
+                            "sink": {"type": "ParquetSink"},
+                            "translator": {
+                                "type": "TabularTranslator",
+                                "mappings": [
+                                    {
+                                        "source": {"name": "value", "type": "String"},
+                                        "sink": {"name": "value", "type": "String"},
+                                    }
+                                ],
+                            },
+                            "enableStaging": False,
+                        },
                     }
                 ],
             },
@@ -360,6 +395,7 @@ def write_fixture_artifacts(
                     "name": f"{factory['name']}/{factory['pipeline_name']}",
                     "properties": factory["pipeline_properties"],
                 },
+                *_offline_fixture_resources(factory),
             ],
         }
         template_path.write_text(json.dumps(template, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -491,6 +527,167 @@ def _factory_plan(
         "pipeline_resource_id": f"{factory_resource_id}/pipelines/{_quote(pipeline_name)}",
         "pipeline_properties": pipeline_properties,
     }
+
+
+def _offline_fixture_resources(factory: dict[str, Any]) -> list[dict[str, Any]]:
+    """Build richer definition-only resources for profiler and LLM validation."""
+
+    factory_name = factory["name"]
+    pipeline_name = factory["pipeline_name"]
+    scenario = factory["scenario"]
+    if scenario == "supported":
+        return [
+            {
+                "type": "Microsoft.DataFactory/factories/linkedservices",
+                "apiVersion": DATA_FACTORY_API_VERSION,
+                "name": f"{factory_name}/fixture_blob_storage",
+                "properties": {
+                    "type": "AzureBlobStorage",
+                    "annotations": ["fixture", "credential-bearing"],
+                    "typeProperties": {
+                        "connectionString": "DefaultEndpointsProtocol=https;AccountName=fixture;AccountKey=never-real;EndpointSuffix=core.windows.net;"
+                    },
+                },
+            },
+            {
+                "type": "Microsoft.DataFactory/factories/datasets",
+                "apiVersion": DATA_FACTORY_API_VERSION,
+                "name": f"{factory_name}/landing_delimited",
+                "properties": {
+                    "type": "DelimitedText",
+                    "linkedServiceName": {
+                        "referenceName": "fixture_blob_storage",
+                        "type": "LinkedServiceReference",
+                    },
+                    "parameters": {"folder": {"type": "String", "defaultValue": "landing"}},
+                    "typeProperties": {
+                        "location": {
+                            "type": "AzureBlobStorageLocation",
+                            "container": "fixture",
+                            "folderPath": "landing",
+                            "fileName": "input.csv",
+                        },
+                        "columnDelimiter": ",",
+                        "firstRowAsHeader": True,
+                    },
+                },
+            },
+            {
+                "type": "Microsoft.DataFactory/factories/datasets",
+                "apiVersion": DATA_FACTORY_API_VERSION,
+                "name": f"{factory_name}/curated_parquet",
+                "properties": {
+                    "type": "Parquet",
+                    "linkedServiceName": {
+                        "referenceName": "fixture_blob_storage",
+                        "type": "LinkedServiceReference",
+                    },
+                    "typeProperties": {
+                        "location": {
+                            "type": "AzureBlobStorageLocation",
+                            "container": "fixture",
+                            "folderPath": "curated",
+                            "fileName": "output.parquet",
+                        }
+                    },
+                },
+            },
+            {
+                "type": "Microsoft.DataFactory/factories/triggers",
+                "apiVersion": DATA_FACTORY_API_VERSION,
+                "name": f"{factory_name}/daily_schedule",
+                "properties": {
+                    "type": "ScheduleTrigger",
+                    "pipelines": [
+                        {
+                            "pipelineReference": {
+                                "referenceName": pipeline_name,
+                                "type": "PipelineReference",
+                            },
+                            "parameters": {},
+                        }
+                    ],
+                    "typeProperties": {
+                        "recurrence": {
+                            "frequency": "Day",
+                            "interval": 1,
+                            "startTime": "2026-01-01T00:00:00Z",
+                            "timeZone": "UTC",
+                        }
+                    },
+                },
+            },
+            {
+                "type": "Microsoft.DataFactory/factories/integrationruntimes",
+                "apiVersion": DATA_FACTORY_API_VERSION,
+                "name": f"{factory_name}/auto_resolve_ir",
+                "properties": {
+                    "type": "Managed",
+                    "typeProperties": {"computeProperties": {"location": "AutoResolve"}},
+                },
+            },
+        ]
+    if scenario == "constrained":
+        return [
+            {
+                "type": "Microsoft.DataFactory/factories/triggers",
+                "apiVersion": DATA_FACTORY_API_VERSION,
+                "name": f"{factory_name}/frequent_schedule",
+                "properties": {
+                    "type": "ScheduleTrigger",
+                    "pipelines": [
+                        {
+                            "pipelineReference": {
+                                "referenceName": pipeline_name,
+                                "type": "PipelineReference",
+                            },
+                            "parameters": {"items": ["one", "two"]},
+                        }
+                    ],
+                    "typeProperties": {
+                        "recurrence": {
+                            "frequency": "Minute",
+                            "interval": 15,
+                            "startTime": "2026-01-01T00:00:00Z",
+                            "timeZone": "UTC",
+                        }
+                    },
+                },
+            }
+        ]
+    return [
+        {
+            "type": "Microsoft.DataFactory/factories/linkedservices",
+            "apiVersion": DATA_FACTORY_API_VERSION,
+            "name": f"{factory_name}/unsupported_rest_service",
+            "properties": {
+                "type": "RestService",
+                "typeProperties": {
+                    "url": "https://example.invalid/api",
+                    "authenticationType": "Anonymous",
+                },
+            },
+        },
+        {
+            "type": "Microsoft.DataFactory/factories/datasets",
+            "apiVersion": DATA_FACTORY_API_VERSION,
+            "name": f"{factory_name}/unsupported_excel",
+            "properties": {
+                "type": "Excel",
+                "linkedServiceName": {
+                    "referenceName": "unsupported_rest_service",
+                    "type": "LinkedServiceReference",
+                },
+                "typeProperties": {"sheetName": "Sheet1"},
+            },
+        },
+        {
+            "type": "Microsoft.DataFactory/factories/integrationruntimes",
+            "apiVersion": DATA_FACTORY_API_VERSION,
+            "name": f"{factory_name}/self_hosted_ir",
+            "properties": {"type": "SelfHosted", "typeProperties": {}},
+        },
+    ]
 
 
 def _factory_name(config: SampleEnvironmentConfig, scenario: str) -> str:

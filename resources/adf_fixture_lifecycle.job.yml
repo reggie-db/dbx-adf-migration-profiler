@@ -22,6 +22,8 @@ resources:
           default: ""
         - name: access_token_secret_key
           default: ""
+        - name: model_endpoint
+          default: ""
       tasks:
         - task_key: setup_fixtures
           notebook_task:
@@ -47,6 +49,9 @@ resources:
               mode: arm_template
               arm_template_path: /Workspace/Users/${workspace.current_user.userName}/dbx-adf-migration-profiler-tests/{{job.parameters.run_id}}/arm-supported.json
               output_directory: /Workspace/Users/${workspace.current_user.userName}/dbx-adf-migration-profiler-tests/{{job.parameters.run_id}}/report-supported
+              history_days: "0"
+              model_endpoint: "{{job.parameters.model_endpoint}}"
+              generate_plan: "true"
           environment_key: wkmigrate
         - task_key: report_constrained
           depends_on:
@@ -57,6 +62,9 @@ resources:
               mode: arm_template
               arm_template_path: /Workspace/Users/${workspace.current_user.userName}/dbx-adf-migration-profiler-tests/{{job.parameters.run_id}}/arm-constrained.json
               output_directory: /Workspace/Users/${workspace.current_user.userName}/dbx-adf-migration-profiler-tests/{{job.parameters.run_id}}/report-constrained
+              history_days: "0"
+              model_endpoint: "{{job.parameters.model_endpoint}}"
+              generate_plan: "true"
           environment_key: wkmigrate
         - task_key: report_unsupported
           depends_on:
@@ -67,6 +75,9 @@ resources:
               mode: arm_template
               arm_template_path: /Workspace/Users/${workspace.current_user.userName}/dbx-adf-migration-profiler-tests/{{job.parameters.run_id}}/arm-unsupported.json
               output_directory: /Workspace/Users/${workspace.current_user.userName}/dbx-adf-migration-profiler-tests/{{job.parameters.run_id}}/report-unsupported
+              history_days: "0"
+              model_endpoint: "{{job.parameters.model_endpoint}}"
+              generate_plan: "true"
           environment_key: wkmigrate
         - task_key: teardown_fixtures
           depends_on:
@@ -90,8 +101,13 @@ resources:
         - environment_key: base
           spec:
             client: "4"
+            dependencies:
+              - "azure-identity>=1.16.1,<2"
         - environment_key: wkmigrate
           spec:
             client: "4"
             dependencies:
               - "wkmigrate @ git+https://github.com/ghanse/wkmigrate.git@68ffd0d0981369b356d56d6697b91032e51571b0"
+              - "azure-identity>=1.16.1,<2"
+              - "azure-mgmt-datafactory>=9.0.0,<10"
+              - "databricks-sdk>=0.20.0,<1"

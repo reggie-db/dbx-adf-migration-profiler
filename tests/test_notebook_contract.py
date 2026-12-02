@@ -9,6 +9,7 @@ CREATE_NOTEBOOK = ROOT / "notebooks" / "create_sample_adfs.ipynb"
 TEARDOWN_NOTEBOOK = ROOT / "notebooks" / "teardown_sample_adfs.ipynb"
 PROFILE_NOTEBOOK = ROOT / "notebooks" / "profile_adf_migration.ipynb"
 LIFECYCLE_JOB = ROOT / "resources" / "adf_fixture_lifecycle.job.yml"
+COLLECTOR = ROOT / "src" / "dbx_adf_migration_profiler" / "collector.py"
 UUID_PATTERN = re.compile(r"\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b", re.IGNORECASE)
 
 
@@ -28,15 +29,33 @@ class NotebookContractTest(unittest.TestCase):
     def test_profile_notebook_remains_read_only(self) -> None:
         notebook, cells, source = notebook_source(PROFILE_NOTEBOOK)
         self.assertEqual(notebook["nbformat"], 4)
-        self.assertIn("run_profile(", source)
+        self.assertIn("collect_findings(", source)
+        self.assertIn("write_findings(", source)
+        self.assertIn("generate_migration_plan(", source)
+        self.assertIn("write_migration_plan(", source)
         self.assertIn("build_assessment(", source)
         self.assertIn("displayHTML(HTML_SUMMARY)", source)
-        self.assertIn('OUTPUTS["assessment_html"]', source)
+        self.assertIn('ASSESSMENT_OUTPUTS["assessment_html"]', source)
         for prohibited in ("to_job(", "to_asset_bundle(", "create_sample_environment(", "delete_resource_group("):
             self.assertNotIn(prohibited, source)
         self.assertIsNone(UUID_PATTERN.search(source))
         for index, cell in enumerate(cells, start=1):
             compile(cell, f"{PROFILE_NOTEBOOK.name}:cell-{index}", "exec")
+
+    def test_collector_allows_diagnostics_but_not_mutations(self) -> None:
+        source = COLLECTOR.read_text(encoding="utf-8")
+        self.assertIn("translate_pipeline", source)
+        self.assertIn("prepare_workflow", source)
+        for prohibited in (
+            ".dump(",
+            "to_asset_bundle(",
+            "create_run(",
+            ".create_or_update(",
+            ".begin_start(",
+            ".begin_stop(",
+            ".delete(",
+        ):
+            self.assertNotIn(prohibited, source)
 
     def test_create_notebook_is_guarded_and_environment_neutral(self) -> None:
         notebook, cells, source = notebook_source(CREATE_NOTEBOOK)

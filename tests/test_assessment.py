@@ -1,79 +1,91 @@
 import unittest
-from dataclasses import dataclass, field
 from tempfile import TemporaryDirectory
 
 from dbx_adf_migration_profiler.assessment import build_assessment, render_html, render_markdown, write_assessment
+from dbx_adf_migration_profiler.planner import PlanResult
 
 
-@dataclass
-class Count:
-    total: int
-    supported: int
-    unsupported: int
-
-
-@dataclass
-class Pipeline:
-    pipeline_name: str
-    activities: Count
-    datasets: Count
-    linked_services: Count
-
-
-@dataclass
-class Profile:
-    factory_name: str
-    pipelines: Count
-    activities: Count
-    linked_services: Count
-    datasets: Count
-    triggers: Count
-    integration_runtimes: Count
-    pipeline_details: list[Pipeline] = field(default_factory=list)
-    unsupported_activity_types: list[str] = field(default_factory=list)
-    unsupported_dataset_types: list[str] = field(default_factory=list)
+def sample_findings() -> dict:
+    return {
+        "generated_at": "2026-12-02T00:00:00+00:00",
+        "summary": {"factory_name": "sample"},
+        "tools": {"wkmigrate": {"version": "0.1.0"}},
+        "inventory": {"pipelines": 2, "datasets": 0},
+        "static_analysis": {
+            "pipelines": [
+                {
+                    "name": "supported",
+                    "activity_count": 1,
+                    "maximum_nesting_depth": 0,
+                    "expressions": [],
+                    "activities": [{"type": "SetVariable", "depends_on": []}],
+                },
+                {
+                    "name": "unsupported",
+                    "activity_count": 1,
+                    "maximum_nesting_depth": 0,
+                    "expressions": [],
+                    "activities": [{"type": "Wait", "depends_on": []}],
+                },
+            ]
+        },
+        "wkmigrate": {
+            "profile": {
+                "factory_name": "sample",
+                "pipeline_details": [
+                    {"pipeline_name": "supported"},
+                    {"pipeline_name": "unsupported"},
+                ],
+            },
+            "capabilities": {
+                "observed": {
+                    "activities": {"supported": ["SetVariable"], "unsupported": ["Wait"]}
+                }
+            },
+            "pipelines": [
+                {
+                    "pipeline_name": "supported",
+                    "translation_status": "completed",
+                    "preparation": {"status": "completed"},
+                    "not_translatable": [],
+                },
+                {
+                    "pipeline_name": "unsupported",
+                    "translation_status": "completed",
+                    "preparation": {"status": "failed"},
+                    "not_translatable": [],
+                },
+            ],
+        },
+        "collection_errors": [],
+    }
 
 
 class AssessmentTest(unittest.TestCase):
     def test_classifies_supported_and_unsupported_pipelines(self) -> None:
-        profile = Profile(
-            factory_name="sample",
-            pipelines=Count(2, 2, 0),
-            activities=Count(2, 1, 1),
-            linked_services=Count(0, 0, 0),
-            datasets=Count(0, 0, 0),
-            triggers=Count(0, 0, 0),
-            integration_runtimes=Count(0, 0, 0),
-            pipeline_details=[
-                Pipeline("supported", Count(1, 1, 0), Count(0, 0, 0), Count(0, 0, 0)),
-                Pipeline("unsupported", Count(1, 0, 1), Count(0, 0, 0), Count(0, 0, 0)),
-            ],
-            unsupported_activity_types=["Wait"],
+        plan = PlanResult(
+            markdown="# Plan\n",
+            model="databricks-gpt-oss-120b",
+            chunk_count=1,
+            generated_at="2026-12-02T00:00:00+00:00",
         )
-        assessment = build_assessment(profile, "0.1.0")
+        assessment = build_assessment(sample_findings(), plan)
         self.assertEqual(assessment["pipelines"][0]["status"], "supported_with_constraints")
         self.assertEqual(assessment["pipelines"][1]["status"], "manual_redesign")
         self.assertEqual(assessment["strategy"]["pilot_candidates"], ["supported"])
-        self.assertEqual(assessment["strategy"]["requires_validation"], ["supported"])
-        self.assertEqual(assessment["unsupported_activity_types"], ["Wait"])
-        self.assertIn("does not translate", render_markdown(assessment))
-        html = render_html(assessment)
+        self.assertEqual(assessment["llm_plan"]["model"], "databricks-gpt-oss-120b")
+        markdown = render_markdown(assessment)
+        self.assertIn("findings.json", markdown)
+        self.assertIn("migration-plan.md", markdown)
+        html = render_html(assessment, plan.markdown)
         self.assertIn("ADF migration assessment", html)
-        self.assertIn("Manual redesign", html)
+        self.assertIn("complete sanitized machine-readable evidence", html)
         self.assertNotIn("<script", html)
 
-    def test_writes_markdown_and_json(self) -> None:
-        assessment = {
-            "factory_name": "sample",
-            "wkmigrate_version": "0.1.0",
-            "pipelines": [],
-            "unsupported_activity_types": [],
-            "unsupported_dataset_types": [],
-            "strategy": {"next_steps": ["Review evidence."]},
-            "limitations": ["Read only."],
-        }
+    def test_writes_report_index_outputs(self) -> None:
+        assessment = build_assessment(sample_findings())
         with TemporaryDirectory() as directory:
-            outputs = write_assessment(assessment, directory)
+            outputs = write_assessment(assessment, directory, migration_plan="# Plan\n")
             self.assertTrue(outputs["assessment_html"].endswith("assessment.html"))
             self.assertTrue(outputs["assessment_json"].endswith("assessment.json"))
             self.assertTrue(outputs["assessment_markdown"].endswith("assessment.md"))

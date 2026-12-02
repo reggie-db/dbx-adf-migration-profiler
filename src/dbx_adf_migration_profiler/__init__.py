@@ -1,4 +1,4 @@
-"""Read-only ADF assessment helpers and disposable test fixtures."""
+"""Read-only ADF evidence collection, planning, and disposable test fixtures."""
 
 from dbx_adf_migration_profiler.azure_samples import (
     CREATED_BY,
@@ -13,6 +13,13 @@ from dbx_adf_migration_profiler.azure_samples import (
     write_fixture_artifacts,
 )
 from dbx_adf_migration_profiler.assessment import build_assessment, render_html, render_markdown, run_profile, write_assessment
+from dbx_adf_migration_profiler.collector import collect_findings, sanitize, write_findings
+from dbx_adf_migration_profiler.planner import (
+    DEFAULT_MODEL_CANDIDATES,
+    PlanResult,
+    generate_migration_plan,
+    write_migration_plan,
+)
 
 __all__ = [
     "CREATED_BY",
@@ -30,4 +37,11 @@ __all__ = [
     "render_markdown",
     "run_profile",
     "write_assessment",
+    "collect_findings",
+    "sanitize",
+    "write_findings",
+    "DEFAULT_MODEL_CANDIDATES",
+    "PlanResult",
+    "generate_migration_plan",
+    "write_migration_plan",
 ]

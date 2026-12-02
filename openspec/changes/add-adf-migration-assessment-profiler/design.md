@@ -2,149 +2,90 @@
 
 ## Context
 
-See `proposal.md` for motivation and `specs/adf-migration-assessment/spec.md` for the behavioral contract. The repository is intentionally modeled on `dbx-metadata-generator`: a public Databricks Asset Bundle containing a serverless notebook, dependency-light helper modules, focused tests, CI, and manual ZIP import instructions.
-
-wkmigrate already owns ADF discovery, support registries, and profiling for three sources: a live `FactoryClient`, a parsed ARM template, and a Git-mode export directory. The project will consume those public profiler interfaces instead of duplicating ADF parsing or translator support logic.
+See `proposal.md` for motivation and `specs/adf-migration-assessment/spec.md` for the behavior contract. wkmigrate owns ADF profiling and translation semantics, while the official Azure SDK owns live factory and run-history access. The profiler must collect the useful evidence from both without persisting deployable migration artifacts or mutating either platform.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- Make wkmigrate profiling easy to configure and run from a Databricks notebook or DAB job.
-- Convert the structured profile into evidence-backed HTML, Markdown, and JSON assessment artifacts.
-- Explain what is directly supported, constrained, unsupported, or unresolved and connect those findings to a phased migration strategy.
-- Keep all outputs sanitized and suitable for sharing during migration planning.
-- Provide optional disposable ADF fixtures that exercise supported, constrained, and unsupported assessment results without using customer resources.
+- Collect broad, structured, sanitized evidence from live and offline ADF sources.
+- Preserve complete findings in JSON before any lossy summary or model call.
+- Inspect wkmigrate translation and preparation results in memory, including generated code and unsupported placeholders.
+- Generate a model-backed, dependency-ordered code-agent implementation plan that distinguishes facts, inferences, unknowns, and validation work.
+- Make the final HTML and Markdown useful without requiring readers to manually inspect raw JSON first.
+- Keep optional fixture lifecycle operations explicit and independently safe.
 
 **Non-Goals:**
 
-- Calling `to_job`, `to_asset_bundle`, translator entry points, deployment adapters, or any API that creates or modifies workloads.
-- Generating notebooks, bundle YAML, replacement pipelines, or production migration code.
-- Claiming feature parity solely because a top-level ADF type is recognized.
-- Replacing detailed architecture review, workload validation, performance testing, or cutover planning.
-- Provisioning production or shared Azure resources, retaining sample resources indefinitely, or automatically running teardown after assessment.
+- Persisting generated notebooks, jobs, bundles, or secrets as migration artifacts.
+- Executing generated code or deploying translated workloads.
+- Modifying the source factory or target Databricks workspace during assessment.
+- Claiming semantic, performance, operational, or cutover parity.
+- Automating a production migration.
 
 ## Decisions
 
-### Reuse wkmigrate as the source of truth
+### Persist one canonical findings package
 
-The notebook will import `profile_factory`, the profile data models, and supported-type registries from a pinned compatible wkmigrate release. It will not copy translator registries or parse ADF objects independently.
+`findings.json` is written before the model runs and contains definitions, static analysis, Azure SDK evidence, wkmigrate evidence, warnings, errors, and safety metadata. HTML, Markdown, assessment JSON, and the LLM plan are derived views.
 
-**Rationale:** The profiler uses the same registries as translation and already supports live factories, ARM templates, and Git-mode exports. Reuse avoids a second, drifting definition of support.
+Alternative considered: use the rendered assessment as the planner input. Rejected because summaries lose names, dependency details, generated code, and collection gaps.
 
-**Alternative considered:** Implement a local ADF JSON parser and capability matrix. Rejected because it would duplicate the owning library and become stale as wkmigrate changes.
+### Combine wkmigrate profiling with diagnostic translation
 
-### Use deterministic assessment logic
+The collector uses wkmigrate profiling and capability registries, then translates and prepares each pipeline only in memory. It records intermediate representations, tasks, notebook code, secret instructions with values redacted, warnings, and unsupported placeholders. No wkmigrate dump, deploy, or workspace mutation API is called.
 
-The first release will not require a language model. Helper modules will normalize the `FactoryProfile`, calculate explainable per-pipeline complexity bands, group findings, and render strategy guidance from explicit rules.
+Alternative considered: prohibit translation entirely. Rejected because support registries alone do not reveal generated task shapes, placeholder behavior, warnings, or code quality.
 
-**Rationale:** Migration-readiness claims must be traceable to observed objects and installed capability evidence. Deterministic output is easier to test, review, and publish safely.
+### Validate generated code without executing it
 
-**Alternative considered:** Ask a model to create the strategy narrative. Deferred because it adds cost and may overstate support. A later optional summarizer can consume only the sanitized assessment model without changing the core evidence.
+Generated Python is compiled for syntax only. The report records line counts, Spark and dbutils references, secret references, and syntax failures. Code is never imported or executed.
 
-### Keep the notebook as a thin orchestrator
+Alternative considered: run generated notebooks in a sandbox. Rejected because it would require data, secrets, target resources, and execution semantics outside assessment scope.
 
-The notebook will own widgets, Databricks secret access, progress events, display, and notebook exit values. Reusable Python modules will own configuration validation, profile normalization, classification, redaction, report rendering, and file output.
+### Use official SDK evidence for live factories
 
-**Rationale:** This matches the metadata-generator layout and allows local standard-library unit tests plus a notebook contract test.
+Live mode uses `azure-mgmt-datafactory` to collect resource definitions, integration-runtime status, and bounded pipeline, activity, and trigger run history. Each failed collection phase becomes a structured error so partial evidence remains usable.
 
-### Support three explicit input modes
+Alternative considered: rely only on wkmigrate's factory client. Rejected because the official SDK exposes broader resource types and runtime evidence needed for planning.
 
-- `factory`: construct a read-only `FactoryClient` from non-secret widgets and a Databricks secret-scope value for the Azure client secret.
-- `arm_template`: load one exported ARM JSON file from a Workspace or Volume path and pass the parsed dictionary to `profile_factory`.
-- `git_export`: pass an ADF Git-mode export directory to `profile_factory`.
+### Chunk every evidence record for the LLM
 
-Exactly one mode must be configured. Offline modes require no Azure or Databricks deployment credentials.
+The planner flattens findings into JSONL records. Large records are split into fragments, each chunk is summarized, and the complete set of chunk analyses is synthesized into the final plan. This prevents silent top-level evidence loss.
 
-**Rationale:** These are the input modes wkmigrate already supports and cover both connected and customer-controlled export workflows.
+Before model invocation, diagnostic-library names and paths are normalized to tool-agnostic translation-diagnostic labels. Persisted findings retain exact provenance, but the plan describes implementation work for Genie Code, Claude, Codex, or another reviewed engineering workflow rather than prescribing the collector as the migration mechanism.
 
-### Produce one assessment package per run
+The plan uses fixed headings, ordered work-package identifiers, target artifacts, checkbox implementation tasks, acceptance criteria, validation commands, blockers, non-goals, and an implementation handoff. It orders work through dependencies and rejects timelines, migration waves, dates, durations, staffing, ownership assignments, and effort estimates. A contract check requests a model rewrite when the generated Markdown violates those constraints and fails plan generation if the corrected result remains invalid.
 
-Each run will create a timestamped directory containing:
+Target-workspace details that are absent from findings remain blockers or discovery tasks. The planner does not invent storage access, identity, secret, network, compute, cluster, orchestration, deployment, or repository choices and rejects legacy DBFS mount, WASBS, and default-cluster recommendations. Work packages produce proposed repository files, configuration schemas, tests, mapping specifications, and non-mutating validators. Validation commands remain non-mutating; workspace provisioning, execution, cutover, source-trigger changes, and resource mutations are future approval gates.
 
-- `assessment.md`: human-readable executive summary, inventory, limitations, pilot candidates, and phased next steps.
-- `assessment.json`: complete sanitized normalized model, run configuration without secrets, installed wkmigrate version, and error records.
-- `assessment.html`: self-contained visual summary for notebook display and sharing.
+### Resolve the model at runtime
 
-The notebook will display the HTML summary and return a JSON run summary containing output paths and counts.
+An explicit `model_endpoint` always wins. Otherwise the planner inspects available serving endpoints and chooses the first available preferred open-weight model. The preference list is documented and can be updated as workspace offerings change.
 
-**Rationale:** The package supports executive review, engineering follow-up, and programmatic analysis without creating migration artifacts.
+Alternative considered: hardcode one endpoint. Rejected because endpoint availability differs by workspace and evolves over time.
 
-### Separate support from readiness
+### Separate optional fixture lifecycle from assessment
 
-Top-level support comes from wkmigrate. The project will add an assessment layer with four statuses:
-
-- `supported`: recognized without a known documented constraint in the observed shape.
-- `supported_with_constraints`: recognized, but documentation limits expressions, authentication, dataset direction, payload size, or similar behavior.
-- `manual_redesign`: unsupported by the installed profiler registry.
-- `requires_validation`: evidence is missing, properties cannot be inspected safely, or support cannot be proven.
-
-Complexity and pilot recommendations will be derived from counts and findings, not treated as translation guarantees.
-
-**Rationale:** wkmigrate support is necessary evidence but does not prove workload-level parity.
-
-### Enforce the no-migration boundary structurally
-
-Application code will import only profiler and profile-model modules from wkmigrate. Tests will scan notebook and source code for prohibited migration calls and translation/deployment imports. Configuration will expose no target workspace, deploy, translate, or bundle-generation parameters.
-
-**Rationale:** Documentation alone is insufficient for a public analysis-only tool. The code shape and tests must make accidental migration difficult.
-
-### Isolate disposable Azure fixtures from assessment execution
-
-Sample creation and teardown will be separate notebooks and helper functions. The assessment notebook remains read-only and never imports the fixture mutation helpers. Creation requires the exact `CREATE` confirmation; teardown requires the exact `DELETE` confirmation. The bundle lifecycle job passes the creation confirmation only when the caller supplies `fixture_lifecycle_opt_in=CREATE`.
-
-Each run uses a dedicated resource group with a configurable generic prefix and a generated or user-supplied run ID by default. When a subscription cannot create another resource group, the user may explicitly select an existing non-production test resource group. Every top-level fixture uses these tags; the dedicated resource group uses them as well:
-
-- `created-by=dbx-adf-migration-profiler`
-- `run-id=<unique run identifier>`
-- `purpose=adf-migration-assessment-fixture`
-- `expires-at=<UTC timestamp>`
-
-The generator creates generic factories that demonstrate supported activity types, documented property-level constraints, and unsupported activity or dataset types. The resources are definitions for profiling and are not started or connected to real data systems.
-
-In dedicated mode, teardown resolves the resource group from the run ID, verifies the name prefix and every ownership tag, lists top-level resources, and refuses deletion if any resource is missing matching ownership tags. Only then may it delete the dedicated resource group. In existing-group mode, teardown derives the exact expected fixture names, requires matching ownership tags on all three fixtures, ignores unrelated resources, and deletes the fixtures individually without changing or deleting the resource group.
-
-**Rationale:** A dedicated tagged boundary is the safest default. Exact-name and ownership-tag verification provides a quota-safe fallback while keeping unrelated resources outside the deletion scope.
-
-**Alternative considered:** Delete individual resources based only on names. Rejected because names alone do not prove ownership; existing-group mode requires deterministic names and matching project, run, purpose, and expiration tags.
-
-### Keep Azure environment values outside tracked content
-
-Subscription, tenant, account, resource-group prefix overrides, and credentials will come from notebook widgets, Databricks secrets, environment variables, or an ignored local `.env`. The repository may include only a placeholder `.env.example`.
-
-**Rationale:** The repository is public and must not disclose or couple itself to any specific tenant or subscription.
-
-### Redact before persistence or display
-
-The profiler output will be transformed into a whitelist-based assessment model. Reports will include resource names, object types, counts, and non-secret structural metadata, but never raw linked-service property dictionaries, passwords, tokens, client secrets, connection strings, or full credentials.
-
-**Rationale:** Exported ADF definitions and linked services can contain credential-bearing properties. Whitelisting is safer than attempting to blacklist every secret key.
-
-### Mirror public deployment and CI conventions
-
-The DAB will omit workspace host and profile, use a serverless notebook task, sync only notebooks and source modules, and provide a narrow sample/offline job configuration. CI will use Python 3.12, `unittest`, `py_compile`, OpenSpec strict validation, and a notebook contract test.
-
-**Rationale:** This preserves the accessible import-and-run workflow of the reference project while keeping deployment environment-neutral.
+The normal notebook has no setup or teardown calls. Fixture notebooks and the lifecycle job require exact confirmation, deterministic names, ownership tags, expiration tags, and guarded teardown. Existing-group mode deletes only matching fixture factories.
 
 ## Risks / Trade-offs
 
-- **[wkmigrate capability drift]** → Pin a compatible release range, record the installed version in every output, and keep support decisions delegated to that installed version.
-- **[Top-level support hides property-level gaps]** → Report constrained support separately, include documented constraints, and use `requires_validation` when the observed configuration cannot prove compatibility.
-- **[ADF exports contain secrets]** → Use whitelist-based normalization, never persist raw resource definitions, and add redaction regression tests.
-- **[Live profiling permissions are excessive]** → Document the Azure Data Factory Reader role and require secrets through a Databricks secret scope rather than plain widgets.
-- **[Public package availability or runtime compatibility changes]** → Document the tested wkmigrate and Python versions and fail early with a clear dependency message.
-- **[Complexity scores appear authoritative]** → Publish the contributing counts and rules beside every band and label them planning heuristics rather than effort estimates.
-- **[Fixture teardown deletes unrelated resources]** → Require exact ownership and run-ID tags plus explicit confirmation. Delete a dedicated group only after complete ownership verification; in an existing group, delete only deterministic fixture IDs with matching tags.
-- **[Fixture resources incur cost or remain abandoned]** → Use definition-only ADF fixtures, keep triggers stopped, add expiration tags, and document teardown as an explicit required step.
-- **[Public repository leaks Azure environment details]** → Keep real values in ignored `.env` or secret stores and scan tracked content for tenant, subscription, and account identifiers.
+- **Generated code may be syntactically valid but semantically wrong** → report it as diagnostic evidence and require parity testing.
+- **Generated code can be syntactically invalid due to upstream naming behavior** → surface exact validation errors and classify the pipeline as requiring validation.
+- **Large factories can create large model inputs and multiple model calls** → bound runtime history, expose chunk size and token settings, and record model metadata.
+- **Model plans can overstate confidence** → require evidence labels, preserve raw findings, and state that the plan needs human review.
+- **Azure permissions can produce partial evidence** → record phase-specific errors and continue where safe.
+- **Redaction can hide authentication implementation details** → retain structural auth type signals and require owner validation.
+- **Preferred model rankings can become stale** → allow endpoint override and keep selection logic isolated.
 
 ## Migration Plan
 
-1. Add the helper modules and unit tests for normalization, classification, redaction, complexity, and report rendering.
-2. Add the Databricks notebook with the three input modes and timestamped output package.
-3. Add the DAB job resource, sync rules, offline fixtures, and notebook contract tests.
-4. Add separate sample-creation and teardown notebooks with tagged resource-group ownership and fake-client safety tests.
-5. Add public setup, Azure permission, offline export, fixture lifecycle, report interpretation, and safety documentation.
-6. Validate locally, run strict OpenSpec validation, and validate the DAB with an explicitly resolved Databricks profile when implementation is ready for workspace testing.
+1. Validate unit tests, notebook contracts, compilation, OpenSpec, and bundle configuration.
+2. Deploy the bundle to a controlled Databricks workspace with an explicit profile.
+3. Run the opt-in fixture lifecycle against an approved Azure test location.
+4. Inspect `findings.json`, `migration-plan.md`, and `assessment.html` for all scenarios.
+5. Verify teardown independently and remove temporary Databricks secrets.
+6. Publish only after tracked content is scanned for environment-specific and secret values.
 
-Rollback for the assessment consists of removing the notebook job and generated assessment files. Disposable fixtures are rolled back only through the guarded teardown notebook for their matching run ID. The profiler itself does not alter source or target workloads.
+Rollback is a Git revert plus a bundle redeploy. Assessment runs do not create target workloads, so no workload rollback is required.

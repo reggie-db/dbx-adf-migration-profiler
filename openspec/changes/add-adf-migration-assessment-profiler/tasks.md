@@ -1,49 +1,42 @@
 # Tasks
 
-## 1. Project Foundation
+## 1. Comprehensive Collection
 
-- [ ] 1.1 Add the `src/dbx_adf_migration_profiler` package skeleton and dependency contract for the tested Python and wkmigrate versions; verify imports succeed in the project virtual environment.
-- [ ] 1.2 Update `databricks.yml` and add a serverless assessment job resource that syncs notebooks, source modules, and examples without a host or profile; verify `databricks bundle validate --strict` succeeds with an explicitly resolved profile.
-- [ ] 1.3 Add CI for Python 3.12, unit tests, compilation, notebook contract checks, and strict OpenSpec validation; verify the workflow commands pass locally.
+- [x] 1.1 Implement validated live-factory, ARM-template, and Git-export input modes and verify unit tests reject incomplete configuration.
+- [x] 1.2 Collect complete sanitized ADF definitions and dependency analysis and verify fixtures cover supported, constrained, unsupported, nested, and credential-bearing definitions.
+- [x] 1.3 Collect official Azure SDK inventory, integration-runtime status, and bounded run history and verify phase failures remain structured partial evidence.
 
-## 2. Profiling Inputs and Normalization
+## 2. wkmigrate Diagnostics
 
-- [ ] 2.1 Implement validated configuration for exactly one of live factory, ARM template, or Git-mode export input; verify unit tests cover all valid modes and ambiguous or missing configuration errors.
-- [ ] 2.2 Implement the thin wkmigrate profiler adapter for the three input modes and include the installed wkmigrate version in results; verify tests use fakes to prove no translation or deployment interfaces are called.
-- [ ] 2.3 Normalize the wkmigrate `FactoryProfile` into a serializable assessment model with factory and per-pipeline inventory; verify fixture-based tests cover pipelines, activities, datasets, linked services, triggers, and integration runtimes.
+- [x] 2.1 Record wkmigrate profiles and supported/unsupported capability registries and verify the installed version is persisted.
+- [x] 2.2 Run translation and preparation only in memory and verify findings include intermediate representations, tasks, code, instructions, warnings, and unsupported placeholders without workspace mutation.
+- [x] 2.3 Add static validation for generated notebooks and verify invalid Python is reported without execution.
 
-## 3. Classification and Strategy
+## 3. LLM Planning
 
-- [ ] 3.1 Implement support, constrained-support, manual-redesign, and requires-validation findings using wkmigrate evidence plus documented constraints; verify tests cover supported, unsupported, constrained, and unknown constructs.
-- [ ] 3.2 Implement explainable per-pipeline complexity bands and pilot-candidate selection from inventory and findings; verify tests assert both the recommendation and its contributing evidence.
-- [ ] 3.3 Implement phased strategy recommendations that separate direct candidates, constrained candidates, manual redesign work, and unresolved investigation; verify incomplete evidence never produces a migration-ready conclusion.
+- [x] 3.1 Persist `findings.json` before plan generation and verify all top-level evidence reaches the chunking pipeline.
+- [x] 3.2 Implement preferred open-weight endpoint auto-selection plus explicit override and verify model-resolution tests.
+- [x] 3.3 Generate a dependency-ordered code-agent implementation plan and metadata files, enforce the no-timeline contract, and verify a live Databricks model-serving smoke test.
 
-## 4. Sanitized Assessment Outputs
+## 4. Reports and Notebook
 
-- [ ] 4.1 Implement whitelist-based redaction and normalized error recording before display or persistence; verify regression tests reject secrets, tokens, passwords, connection strings, and raw linked-service properties.
-- [x] 4.2 Implement HTML, Markdown, and JSON assessment rendering with inventory, limitations, pilot candidates, and next steps; verify structured tests cover complete and partial assessments.
-- [x] 4.3 Persist a self-contained HTML summary beside the Markdown and JSON artifacts and display it at the end of the notebook; verify output and notebook contract tests cover the HTML path.
+- [x] 4.1 Produce detailed HTML, Markdown, and JSON reports containing inventory, constructs, pipeline diagnostics, generated code, runtime evidence, errors, limitations, and the plan; verify report tests.
+- [x] 4.2 Update the profile notebook to print every artifact location, display the final HTML, and return a JSON result; verify every Python cell compiles.
+- [x] 4.3 Document collection scope, model selection, output interpretation, configuration, and safety boundaries and verify commands match delivered files.
 
-## 5. Databricks Notebook Workflow
+## 5. Optional Fixture Lifecycle
 
-- [x] 5.1 Add the serverless assessment notebook with widgets, secret-scope access, sanitized table and HTML displays, timestamped output package creation, and JSON notebook exit; verify every Python code cell compiles in the notebook contract test.
-- [ ] 5.2 Add generic ARM and Git-export example fixtures that contain supported, unsupported, constrained, and credential-bearing definitions; verify the offline example produces all expected assessment artifacts without network or Azure credentials.
-- [ ] 5.3 Add a source and notebook safety test that fails on translation, `to_job`, `to_asset_bundle`, deployment, target-workspace, or mutation code paths; verify the complete test suite proves the project remains analysis-only.
+- [x] 5.1 Keep fixture setup separate and require exact `CREATE` confirmation; verify fake clients observe no writes without opt-in.
+- [x] 5.2 Keep teardown separate and require exact `DELETE` confirmation plus deterministic identity and ownership tags; verify refusal and existing-group paths.
+- [x] 5.3 Configure the opt-in lifecycle job to run setup, all reports with plan generation, and teardown while keeping environment values external.
 
-## 6. Public Instructions and Integration Checks
+## 6. Integration Verification
 
-- [x] 6.1 Write public documentation for repository ZIP import, serverless setup, Data Factory Reader permissions, Databricks secret configuration, offline export profiling, DAB deployment, report interpretation, and migration-planning next steps; verify each documented path and command matches the delivered files.
-- [x] 6.2 Document the exact assessment boundary, wkmigrate version evidence, constrained-support caveats, and the absence of generated migration artifacts; verify no documentation presents profiler results as guaranteed workload parity.
-- [x] 6.3 Run unit tests, compilation, notebook contract tests, strict bundle and OpenSpec validation, customer-name scans, and prohibited-migration-call scans; verify all checks pass before review.
-
-## 7. Disposable Azure Data Factory Fixtures
-
-- [x] 7.1 Implement environment-neutral fixture configuration, deterministic generic ADF scenario definitions, required ownership tags, and an Azure client boundary; verify unit tests cover supported, constrained, unsupported, and missing-confirmation plans without live Azure calls.
-- [x] 7.2 Add a Databricks sample-generation notebook that reads Azure values from widgets, secrets, environment variables, or ignored `.env`, requires exact `CREATE` confirmation, and writes a non-secret manifest; verify its Python cells compile and tracked content contains no environment-specific Azure identifiers.
-- [x] 7.3 Add a Databricks teardown notebook that requires exact `DELETE` confirmation, verifies deterministic fixture names and tags, deletes dedicated groups only when exclusively owned, and supports tagged fixture-only cleanup in an existing test group; verify fake-client tests cover both modes and refusal paths.
-- [x] 7.4 Document fixture prerequisites, costs, expiration tags, manifest handling, and mandatory teardown while keeping tenant and subscription examples generic; verify documented names and settings match the delivered notebooks.
+- [x] 6.1 Run unit tests, compilation, notebook contracts, strict OpenSpec validation, strict bundle validation, public-value scans, and prohibited-mutation scans.
+- [ ] 6.2 Commit and push the completed public implementation to `main`.
+- [ ] 6.3 Deploy with an explicit Databricks profile, run the opt-in setup/report/teardown lifecycle, inspect generated findings and plans, and independently verify cleanup.
 
 ## Workflow follow-up
 
-- Review the implementation and generated sample assessment before publishing the repository.
-- Archive the OpenSpec change after implementation verification is complete.
+- Archive the OpenSpec change after implementation verification and review are complete.
+- Add executable migration in a separate future change if approved.

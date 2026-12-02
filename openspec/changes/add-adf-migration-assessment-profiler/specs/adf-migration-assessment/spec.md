@@ -2,166 +2,183 @@
 
 ## Purpose
 
-Provide a repeatable, read-only assessment of Azure Data Factory migration readiness so teams can understand scope, supported constructs, manual work, and a phased Databricks strategy before any migration is attempted.
+Provide a comprehensive, sanitized Azure Data Factory evidence package and an LLM-backed Databricks migration strategy without deploying migrated workloads or modifying the assessed factory.
 
 ## ADDED Requirements
 
-### Requirement: Profile from one explicit source
-The system SHALL profile exactly one user-selected source: a read-only Azure Data Factory connection, a parsed ARM template, or an ADF Git-mode export directory.
+### Requirement: Collect from one explicit source
+The system SHALL collect exactly one user-selected source: a read-only live factory, an ARM template, or an ADF Git-mode export.
 
-#### Scenario: Profile a live factory
-- **WHEN** the user supplies the required read-only Azure factory connection settings
-- **THEN** the system inventories the factory without modifying any Azure resource
+#### Scenario: Collect a live factory
+- **WHEN** the user supplies valid read-only live-factory settings
+- **THEN** the system inventories the factory and runtime evidence without modifying Azure resources
 
-#### Scenario: Profile an ARM template
-- **WHEN** the user supplies a valid exported ARM template
-- **THEN** the system profiles the template without requiring Azure or Databricks deployment credentials
+#### Scenario: Collect an ARM template
+- **WHEN** the user supplies a valid ARM template
+- **THEN** the system collects its ADF definitions without requiring live Azure access
 
-#### Scenario: Profile a Git-mode export
-- **WHEN** the user supplies a valid directory containing exported ADF resource JSON files
-- **THEN** the system profiles pipelines, datasets, linked services, triggers, and integration runtimes found in that directory
+#### Scenario: Collect a Git export
+- **WHEN** the user supplies a valid ADF Git export directory
+- **THEN** the system collects supported resource JSON from that directory
 
-#### Scenario: Reject ambiguous input
-- **WHEN** the user configures more than one profiling source or no profiling source
-- **THEN** the run fails before analysis with a clear configuration error
+#### Scenario: Reject invalid source configuration
+- **WHEN** required settings are missing or conflicting
+- **THEN** the system fails before collection with a clear configuration error
 
-### Requirement: Inventory migration scope
-The system SHALL report counts and details for pipelines, activities, datasets, linked services, triggers, and integration runtimes, including per-pipeline referenced-resource counts.
+### Requirement: Persist comprehensive sanitized findings
+The system SHALL write `findings.json` containing collected definitions, static analysis, tool evidence, errors, and safety metadata before invoking an LLM.
 
-#### Scenario: Complete inventory
-- **WHEN** profiling completes successfully
-- **THEN** the assessment includes factory-level counts and a per-pipeline breakdown of activities and referenced resources
+#### Scenario: Successful collection
+- **WHEN** collection completes
+- **THEN** `findings.json` contains sanitized factories, pipelines, datasets, linked services, triggers, integration runtimes, data flows, credentials, global parameters, network resources, private endpoints, and change-data-capture definitions when present
 
-### Requirement: Preserve capability evidence
-The system SHALL base support classifications on the installed wkmigrate profiler and capability registries and SHALL retain the source type and evidence behind each finding.
+#### Scenario: Partial collection
+- **WHEN** one collection phase fails but other evidence remains available
+- **THEN** the system records a structured phase error and preserves successful findings
 
-#### Scenario: Supported construct
-- **WHEN** an ADF construct is recognized as supported by the installed wkmigrate version
-- **THEN** the assessment classifies it as supported and records its ADF type and assessment source
+#### Scenario: Credential-bearing metadata
+- **WHEN** source metadata contains secrets, tokens, passwords, keys, or connection strings
+- **THEN** persisted findings preserve structural information but exclude the credential values
+
+### Requirement: Analyze definitions and dependencies
+The system SHALL derive activity structure, type counts, expressions, parameters, policies, dependencies, and migration signals from collected definitions.
+
+#### Scenario: Nested pipeline
+- **WHEN** a pipeline contains nested control flow
+- **THEN** the findings include every nested activity and maximum nesting depth
+
+#### Scenario: Referenced resources
+- **WHEN** pipelines and datasets reference other resources
+- **THEN** the findings include pipeline-to-pipeline, pipeline-to-dataset, and dataset-to-linked-service relationships
+
+#### Scenario: Migration-sensitive configuration
+- **WHEN** definitions contain self-hosted runtimes, credential-bearing linked services, expressions, or nested control flow
+- **THEN** the findings identify those signals for migration planning
+
+### Requirement: Collect official SDK runtime evidence
+Live-factory mode SHALL use the official Azure Data Factory management SDK to collect broad resource inventory, integration-runtime status, and bounded run history.
+
+#### Scenario: Runtime history enabled
+- **WHEN** live mode uses a positive history window
+- **THEN** the findings include pipeline, activity, and trigger runs up to the configured caps
+
+#### Scenario: Runtime history disabled
+- **WHEN** the history window is zero
+- **THEN** the system skips run-history queries and records an empty history window
+
+#### Scenario: SDK permission gap
+- **WHEN** an SDK request is denied or unavailable
+- **THEN** the system records the failed phase without discarding other evidence
+
+### Requirement: Collect wkmigrate diagnostic evidence
+The system SHALL record wkmigrate profiles, capability registries, in-memory translation results, and in-memory preparation results without persisting deployable migration artifacts.
+
+#### Scenario: Supported translation path
+- **WHEN** wkmigrate translates and prepares a pipeline
+- **THEN** findings include the intermediate representation, tasks, generated notebook code, pipeline instructions, secret instructions with values redacted, and warnings
 
 #### Scenario: Unsupported construct
-- **WHEN** an ADF construct is not supported by the installed wkmigrate version
-- **THEN** the assessment identifies the construct type and the pipelines or resources that require manual review
+- **WHEN** wkmigrate emits an unsupported placeholder or not-translatable record
+- **THEN** findings identify the pipeline and exact evidence path
 
-#### Scenario: Constrained support
-- **WHEN** a construct is supported only for a documented subset of expressions, authentication methods, source types, sink types, or properties
-- **THEN** the assessment marks it as supported with constraints and explains the relevant constraint
+#### Scenario: Diagnostic failure
+- **WHEN** translation or preparation raises an error
+- **THEN** findings record the failure and continue with other pipelines
 
-#### Scenario: Unresolved capability
-- **WHEN** the system cannot prove a support classification from profiler output or the installed capability registry
-- **THEN** it marks the finding as unknown or requires validation rather than assuming support
+### Requirement: Validate generated code without execution
+The system SHALL statically inspect generated notebook code and MUST NOT execute it.
 
-### Requirement: Generate a migration-readiness package
-The system SHALL write a self-contained HTML summary, human-readable Markdown, and machine-readable JSON that summarize readiness without generating migration artifacts.
+#### Scenario: Generated Python
+- **WHEN** preparation returns Python notebook code
+- **THEN** findings include size and reference metrics plus a Python syntax result
 
-#### Scenario: Successful report generation
-- **WHEN** profiling completes
-- **THEN** the output package includes HTML, Markdown, and JSON with pipeline findings, object inventory, unsupported-type lists, limitations, and recommended next steps, and the notebook displays the HTML summary
+#### Scenario: Invalid generated Python
+- **WHEN** generated Python fails compilation
+- **THEN** the report identifies the syntax message and location and classifies the pipeline as requiring validation
 
-#### Scenario: Partial profiling failure
-- **WHEN** one resource cannot be read or classified but the remaining factory can be assessed
-- **THEN** the system records the error, labels the assessment incomplete, and preserves the successful findings
+### Requirement: Generate an LLM code-agent implementation plan
+The system SHALL generate `migration-plan.md` from the complete sanitized findings when plan generation is enabled.
 
-### Requirement: Recommend an evidence-backed strategy
-The system SHALL derive recommendations from the observed inventory and classifications and SHALL distinguish direct translation candidates, constrained candidates, manual redesign work, and unknowns.
+#### Scenario: Automatic model selection
+- **WHEN** no endpoint override is supplied
+- **THEN** the planner selects the strongest available endpoint from its documented preferred open-weight list
 
-#### Scenario: Select a pilot pipeline
-- **WHEN** at least one pipeline has no unsupported constructs and limited dependencies
-- **THEN** the report identifies suitable pilot candidates and explains the selection evidence
+#### Scenario: Explicit model override
+- **WHEN** the user supplies a compatible endpoint name
+- **THEN** the planner uses that endpoint without substituting another model
 
-#### Scenario: Plan phased migration
-- **WHEN** the factory includes mixed support levels
-- **THEN** the report recommends a phased approach that separates straightforward candidates from manual redesign and validation work
+#### Scenario: Large evidence package
+- **WHEN** findings exceed one prompt chunk
+- **THEN** the planner processes every evidence record through chunk analyses before final synthesis
 
-#### Scenario: No safe recommendation
-- **WHEN** evidence is incomplete or every pipeline contains unresolved constructs
-- **THEN** the report recommends additional investigation instead of presenting a migration-ready conclusion
+#### Scenario: Implementation-plan output
+- **WHEN** model generation succeeds
+- **THEN** the system writes a tool-agnostic, dependency-ordered code-agent plan and non-secret model metadata and prints their locations
 
-### Requirement: Enforce analysis-only assessment execution
-The assessment workflow MUST NOT translate pipelines, create Databricks jobs, generate asset bundles, deploy resources, modify Azure Data Factory, or alter Databricks workspace resources.
+#### Scenario: Implementation mechanism
+- **WHEN** the plan describes implementation work
+- **THEN** it does not prescribe the diagnostic collection library as the migration mechanism and allows reviewed coding-agent or engineering workflows
 
-#### Scenario: Normal profiler run
-- **WHEN** a user runs the notebook or bundle job
-- **THEN** only assessment files and notebook output are produced
+#### Scenario: Code-agent contract
+- **WHEN** the final plan is validated
+- **THEN** it contains work packages, dependencies, target artifacts, checkbox tasks, acceptance criteria, validation commands or procedures, blockers, non-goals, and an implementation handoff
 
-#### Scenario: Translation configuration is supplied
-- **WHEN** a user supplies a translation, deployment, or target-workspace setting
-- **THEN** the system rejects or ignores it with an explicit message that migration is outside the project scope
+#### Scenario: No schedule planning
+- **WHEN** the final plan is validated
+- **THEN** it contains no timeline, migration-wave, date, duration, staffing, ownership-assignment, or effort-estimate language and orders work only by implementation dependency
 
-### Requirement: Create disposable ADF assessment fixtures only by explicit opt-in
-The project SHALL provide a separate sample-generation notebook that creates disposable Azure Data Factory fixtures only after the user supplies external Azure configuration and an exact confirmation value.
+### Requirement: Produce detailed engineering reports
+The system SHALL write HTML, Markdown, and JSON reports that expose the evidence needed to interpret the migration implementation plan.
 
-#### Scenario: Create assessment fixtures
-- **WHEN** the user supplies a subscription, location, unique run ID, authentication configuration, and the required create confirmation
-- **THEN** the notebook creates generic supported, constrained, and unsupported ADF scenarios in a dedicated resource group by default
+#### Scenario: Report generation
+- **WHEN** collection and optional planning complete
+- **THEN** reports include inventory, constructs, per-pipeline diagnostics, generated-code evidence, migration signals, runtime evidence, errors, limitations, artifact guidance, and the implementation plan when generated
 
-#### Scenario: Resource-group quota is unavailable
-- **WHEN** the user explicitly supplies an existing non-production test resource group
-- **THEN** the notebook leaves the group unchanged and creates only the tagged fixture resources inside it
+#### Scenario: Notebook completion
+- **WHEN** the notebook finishes
+- **THEN** it displays the HTML report and returns a JSON result containing every output location
 
-#### Scenario: Missing confirmation
-- **WHEN** the create confirmation is absent or incorrect
-- **THEN** the notebook fails before any Azure write request
+### Requirement: Keep assessment non-mutating
+The assessment workflow MUST NOT deploy or execute translated workloads, modify the source factory, create target jobs, or persist generated migration artifacts.
 
-#### Scenario: Bundle lifecycle run without explicit opt-in
-- **WHEN** the fixture lifecycle job is invoked without `fixture_lifecycle_opt_in=CREATE`
-- **THEN** setup fails before any Azure write request
+#### Scenario: Normal assessment
+- **WHEN** the profile notebook runs
+- **THEN** it performs read-only collection plus in-memory diagnostics and writes only assessment files
 
-#### Scenario: Public repository inspection
+#### Scenario: Generated artifact evidence
+- **WHEN** wkmigrate produces tasks or notebooks during preparation
+- **THEN** the system stores them only inside sanitized evidence and reports rather than creating workspace resources
+
+### Requirement: Make fixtures optional and explicit
+Fixture setup and teardown SHALL remain separate from normal assessment and SHALL require exact opt-in confirmations.
+
+#### Scenario: Normal user assessment
+- **WHEN** a user runs only the profile notebook or assessment job
+- **THEN** no fixture setup or teardown operation is invoked
+
+#### Scenario: Create fixtures
+- **WHEN** a maintainer supplies external Azure configuration and exact `CREATE` confirmation
+- **THEN** the setup notebook creates generic, tagged supported, constrained, and unsupported fixtures without starting pipelines or triggers
+
+#### Scenario: Missing create confirmation
+- **WHEN** setup lacks exact `CREATE` confirmation
+- **THEN** it fails before any Azure write
+
+#### Scenario: Teardown fixtures
+- **WHEN** a maintainer supplies exact `DELETE` confirmation for matching deterministic resources and tags
+- **THEN** teardown deletes only owned fixture resources
+
+#### Scenario: Mismatched teardown target
+- **WHEN** names, resource types, ownership tags, or run IDs do not match
+- **THEN** teardown refuses deletion
+
+### Requirement: Keep public configuration environment-neutral
+Tracked content SHALL contain no tenant, subscription, credential, customer, or environment-specific resource value.
+
+#### Scenario: Public repository scan
 - **WHEN** tracked files are inspected
-- **THEN** no tenant, subscription, account, credential, or environment-specific resource value is present
+- **THEN** environment-specific values appear only as generic placeholders
 
-### Requirement: Identify every disposable resource with ownership metadata
-The fixture generator SHALL tag every top-level resource with the project identifier, unique run ID, purpose, and expiration timestamp, and SHALL apply the same tags to a dedicated resource group when it creates one.
-
-#### Scenario: Fixture creation completes
-- **WHEN** sample resources are created
-- **THEN** the resulting manifest records only non-secret identifiers and every managed top-level resource has matching ownership tags
-
-### Requirement: Tear down only matching disposable fixtures
-The project SHALL provide a separate teardown notebook that requires exact delete confirmation and verifies deterministic fixture identity, ownership tags, and run ID before deletion.
-
-#### Scenario: Matching fixture teardown
-- **WHEN** the resource group and all contained top-level resources match the expected project and run ID tags
-- **THEN** the notebook deletes the dedicated resource group and its child resources
-
-#### Scenario: Mismatched or untagged resource
-- **WHEN** the resource group or any contained top-level resource is untagged, has a different run ID, or is not owned by the project
-- **THEN** teardown refuses deletion and reports the mismatched resource identifiers
-
-#### Scenario: Shared resource group
-- **WHEN** unrelated top-level resources are present in the fixture resource group
-- **THEN** dedicated-mode teardown refuses to delete the resource group
-
-#### Scenario: Existing test resource group
-- **WHEN** the run used an explicitly supplied existing resource group and all expected fixture names and tags match
-- **THEN** teardown deletes only those fixture factories and leaves the resource group and unrelated resources unchanged
-
-### Requirement: Avoid live Azure writes during automated validation
-Normal tests and CI SHALL validate fixture planning and teardown safeguards with fakes and SHALL NOT create or delete live Azure resources.
-
-#### Scenario: CI test run
-- **WHEN** the automated test suite runs
-- **THEN** all Azure calls use fake clients and no live subscription configuration is required
-
-### Requirement: Protect credentials and sensitive configuration
-The system SHALL exclude secret values, connection strings, tokens, passwords, and credential-bearing linked-service properties from logs and generated reports.
-
-#### Scenario: Credential-bearing linked service
-- **WHEN** source metadata contains a secret or connection property
-- **THEN** the report retains only the non-secret service type and structural information needed for migration assessment
-
-#### Scenario: Report review
-- **WHEN** a user opens any generated HTML, Markdown, or JSON artifact
-- **THEN** no authentication secret or complete connection string is present
-
-### Requirement: Provide repeatable public instructions
-The project SHALL document manual Databricks import, serverless execution, read-only Azure permissions, offline export profiling, output interpretation, local validation, and DAB deployment without customer-specific names or environment values.
-
-#### Scenario: New user follows the manual workflow
-- **WHEN** a user imports the public repository archive into Databricks and follows the documented setup
-- **THEN** the user can run an assessment with their own inputs and understand where the reports are written
-
-#### Scenario: Public content review
-- **WHEN** repository documentation and examples are inspected
-- **THEN** they contain only generic sample names and placeholders
+#### Scenario: Local configuration
+- **WHEN** a maintainer needs tenant-specific values
+- **THEN** they store them in ignored `.env`, environment variables, Databricks secrets, or runtime parameters
