@@ -14,6 +14,13 @@ from dbx_adf_migration_profiler.azure_samples import (
 )
 from dbx_adf_migration_profiler.assessment import build_assessment, render_html, render_markdown, run_profile, write_assessment
 from dbx_adf_migration_profiler.collector import collect_findings, sanitize, write_findings
+from dbx_adf_migration_profiler.config import (
+    FIXTURE_CONFIG_DEFAULTS,
+    PROFILE_CONFIG_DEFAULTS,
+    default_config_path,
+    load_config_document,
+    resolve_config,
+)
 from dbx_adf_migration_profiler.planner import (
     DEFAULT_MODEL_CANDIDATES,
     PlanResult,
@@ -40,6 +47,11 @@ __all__ = [
     "collect_findings",
     "sanitize",
     "write_findings",
+    "FIXTURE_CONFIG_DEFAULTS",
+    "PROFILE_CONFIG_DEFAULTS",
+    "default_config_path",
+    "load_config_document",
+    "resolve_config",
     "DEFAULT_MODEL_CANDIDATES",
     "PlanResult",
     "generate_migration_plan",

@@ -5,6 +5,9 @@ description = "Read-only Azure Data Factory evidence collection and LLM migratio
 requires-python = ">=3.12"
 dependencies = []
 
+[project.scripts]
+adf-migration-profiler = "dbx_adf_migration_profiler.cli:main"
+
 [project.optional-dependencies]
 azure = [
   "azure-identity>=1.16.1,<2",

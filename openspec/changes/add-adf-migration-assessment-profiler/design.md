@@ -69,6 +69,10 @@ Alternative considered: hardcode one endpoint. Rejected because endpoint availab
 
 The normal notebook has no setup or teardown calls. Fixture notebooks and the lifecycle job require exact confirmation, deterministic names, ownership tags, expiration tags, and guarded teardown. Existing-group mode deletes only matching fixture factories.
 
+### Keep Git Folder configuration update-safe
+
+The notebooks discover `src/` from either the process working directory or their Databricks Workspace path, which supports full local checkouts, Databricks Git Folders, and bundle deployments. Reusable settings resolve from package defaults, then an external JSON document, then non-empty widget or job overrides. The recommended config location is outside the Git Folder so pulls and resets cannot replace it. An ignored checkout-local config remains available for local development. Fixture confirmation values are not part of the config schema and must be supplied explicitly per run.
+
 ## Risks / Trade-offs
 
 - **Generated code may be syntactically valid but semantically wrong** → report it as diagnostic evidence and require parity testing.

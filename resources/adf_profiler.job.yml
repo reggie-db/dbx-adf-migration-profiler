@@ -10,24 +10,7 @@ resources:
           notebook_task:
             notebook_path: ../notebooks/profile_adf_migration.ipynb
             base_parameters:
-              mode: arm_template
-              arm_template_path: ""
-              git_export_path: ""
-              subscription_id: ""
-              resource_group_name: ""
-              factory_name: ""
-              output_directory: /tmp/dbx-adf-migration-profiler
-              history_days: "30"
-              max_pipeline_runs: "200"
-              max_activity_runs: "1000"
-              model_endpoint: ""
-              model_max_tokens: "12000"
-              model_chunk_characters: "120000"
-              generate_plan: "true"
-              secret_scope: ""
-              tenant_id_secret_key: ""
-              client_id_secret_key: ""
-              client_secret_secret_key: ""
+              config_path: ""
           environment_key: serverless
       environments:
         - environment_key: serverless

@@ -8,6 +8,69 @@ Most users run one notebook:
 
 Fixture setup and teardown are separate, optional, and disabled unless a maintainer explicitly opts in.
 
+## Preferred setup: Databricks Git Folder
+
+Use a full Databricks Git Folder checkout. The notebooks locate the repository from their Workspace path and import the adjacent `src/` tree, so copying an individual notebook is not supported.
+
+1. In the Databricks Workspace, select **Create > Git folder**.
+2. Use `https://github.com/reggie-db/dbx-adf-migration-profiler.git` and check out `main`.
+3. Open `config/adf-profiler.example.json` from the checkout and copy it to a Workspace file outside the Git Folder, such as `/Workspace/Users/<user>/.config/dbx-adf-migration-profiler/config.json`.
+4. Edit the external file for the assessment. Store secret-scope and secret-key names in the file, but store credential values in Databricks secrets.
+5. Open `notebooks/profile_adf_migration.ipynb` from the Git Folder on serverless compute.
+6. Run the first two cells, set the `config_path` widget to the external Workspace file, rerun the second cell, and continue through the notebook.
+7. Review `assessment.html`, then use `findings.json` and `migration-plan.md` for the complete evidence and code-agent plan.
+
+Keep the external config outside the Git Folder. Pulling or resetting the Git Folder then updates code without replacing assessment settings. An ignored checkout-local file at `config/adf-profiler.local.json` also works, but the external Workspace path is safer for shared or frequently refreshed Git Folders.
+
+Configuration resolves in this order:
+
+1. package defaults;
+2. the JSON file selected by `config_path`, `ADF_MIGRATION_PROFILER_CONFIG`, or ignored `config/adf-profiler.local.json`;
+3. non-empty notebook or job parameter overrides.
+
+The `confirm_create` and `confirm_delete` safety values are intentionally excluded from the config schema. They must be provided explicitly for each fixture operation.
+
+## CLI setup
+
+Clone and prepare a local checkout:
+
+```bash
+git clone https://github.com/reggie-db/dbx-adf-migration-profiler.git
+cd dbx-adf-migration-profiler
+uv sync
+uv run adf-migration-profiler init-config --output config/adf-profiler.local.json
+uv run adf-migration-profiler validate-config --config config/adf-profiler.local.json
+```
+
+`init-config` refuses to overwrite an existing file. `config/adf-profiler.local.json` and `.env` are ignored so pulls do not replace local settings.
+
+Create the Databricks Git Folder from the CLI:
+
+```bash
+databricks repos create \
+  https://github.com/reggie-db/dbx-adf-migration-profiler.git \
+  gitHub \
+  --path /Workspace/Users/<user>/dbx-adf-migration-profiler \
+  --profile <profile>
+```
+
+Upload the local config to an update-safe Workspace path:
+
+```bash
+databricks workspace mkdirs \
+  /Workspace/Users/<user>/.config/dbx-adf-migration-profiler \
+  --profile <profile>
+
+databricks workspace import \
+  /Workspace/Users/<user>/.config/dbx-adf-migration-profiler/config.json \
+  --file config/adf-profiler.local.json \
+  --format AUTO \
+  --overwrite \
+  --profile <profile>
+```
+
+The Git Folder path and config path are independent. Updating the Git Folder does not modify the external config.
+
 ## Workflow
 
 1. **Optional setup**: create short-lived, tagged ADF fixtures for profiler testing.
@@ -192,17 +255,6 @@ Important limits:
 - Runtime evidence is limited by permissions, history, and configured caps.
 - The LLM plan is a proposal, not an approved architecture or executable migration.
 
-## Manual Databricks use
-
-1. Download or clone the full repository.
-2. Import the repository into a Databricks Workspace folder so `src/` and `notebooks/` remain together.
-3. Open `notebooks/profile_adf_migration.ipynb` on serverless compute.
-4. Set one input mode and its required values.
-5. Set a persistent Workspace or Unity Catalog Volume path for `output_directory`.
-6. Leave `model_endpoint` blank for automatic selection or enter an endpoint override.
-7. Run all cells.
-8. Review `assessment.html`, then use `findings.json` and `migration-plan.md` for detailed investigation.
-
 ## Databricks Asset Bundle
 
 Resolve a Databricks profile first, then pass it explicitly on every CLI command.
@@ -210,9 +262,13 @@ Resolve a Databricks profile first, then pass it explicitly on every CLI command
 ```bash
 databricks bundle validate --strict --target dev --profile <profile>
 databricks bundle deploy --target dev --profile <profile>
+databricks bundle run adf_migration_profiler \
+  --target dev \
+  --profile <profile> \
+  --notebook-params config_path=/Workspace/Users/<user>/.config/dbx-adf-migration-profiler/config.json
 ```
 
-The deployed assessment job is `adf_migration_profiler`. Configure its notebook parameters for one input mode before running it.
+The deployed assessment job is `adf_migration_profiler`. Its only bundle-defined notebook parameter is `config_path`; package defaults and the external file own the reusable settings. Any non-empty run-level notebook parameters override the file for that run.
 
 The bundle intentionally omits a host and profile. Environment-specific Databricks configuration remains outside the public repository.
 
@@ -256,11 +312,9 @@ The deployed `adf_fixture_lifecycle_test` job runs setup, all three assessments,
 Required job parameters include:
 
 - `fixture_lifecycle_opt_in=CREATE`
-- `subscription_id`
-- `location`
+- `config_path` for reusable fixture and profiler settings
 - unique `run_id`
-- `secret_scope`
-- `access_token_secret_key`
+- optional non-empty overrides such as `subscription_id`, `location`, `secret_scope`, and `access_token_secret_key`
 - optional `existing_resource_group_name`
 - optional `model_endpoint`
 

@@ -182,3 +182,15 @@ Tracked content SHALL contain no tenant, subscription, credential, customer, or 
 #### Scenario: Local configuration
 - **WHEN** a maintainer needs tenant-specific values
 - **THEN** they store them in ignored `.env`, environment variables, Databricks secrets, or runtime parameters
+
+#### Scenario: Update-safe external configuration
+- **WHEN** a user runs a notebook from a full Databricks Git Folder or local Git checkout
+- **THEN** reusable profile and fixture settings resolve from a versioned schema in an external or ignored JSON file without duplicating defaults in the notebook or bundle
+
+#### Scenario: Configuration precedence
+- **WHEN** package defaults, an external config file, and explicit runtime parameters provide values
+- **THEN** the system applies them in that order and ignores empty runtime overrides
+
+#### Scenario: Fixture confirmations remain explicit
+- **WHEN** an external config file is validated
+- **THEN** it rejects setup and teardown confirmation values so mutating fixture operations still require per-run opt-in

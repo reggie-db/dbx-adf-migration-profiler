@@ -6,6 +6,7 @@
 .envrc
 secrets.*
 *.secret
+config/adf-profiler.local.json
 
 # ---- Lock files (may embed local proxy URLs / creds -- do not commit) -----
 uv.lock

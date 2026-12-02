@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "profile": {
+    "mode": "factory",
+    "subscription_id": "",
+    "resource_group_name": "",
+    "factory_name": "",
+    "arm_template_path": "",
+    "git_export_path": "",
+    "output_directory": "/Workspace/Users/your.name@example.com/adf-migration-assessments",
+    "history_days": "30",
+    "max_pipeline_runs": "200",
+    "max_activity_runs": "1000",
+    "model_endpoint": "",
+    "model_max_tokens": "12000",
+    "model_chunk_characters": "120000",
+    "generate_plan": "true",
+    "secret_scope": "",
+    "tenant_id_secret_key": "",
+    "client_id_secret_key": "",
+    "client_secret_secret_key": ""
+  },
+  "fixtures": {
+    "subscription_id": "",
+    "location": "",
+    "resource_group_prefix": "dbx-adf-profiler",
+    "existing_resource_group_name": "",
+    "run_id": "",
+    "expires_hours": "8",
+    "output_directory": "/Workspace/Users/your.name@example.com/adf-migration-fixtures",
+    "secret_scope": "",
+    "tenant_id_secret_key": "",
+    "client_id_secret_key": "",
+    "client_secret_secret_key": "",
+    "access_token_secret_key": ""
+  }
+}

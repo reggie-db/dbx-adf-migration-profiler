@@ -36,6 +36,12 @@
 - [x] 6.2 Commit and push the completed public implementation to `main`.
 - [x] 6.3 Deploy with an explicit Databricks profile, run the opt-in setup/report/teardown lifecycle, inspect generated findings and plans, and independently verify cleanup.
 
+## 7. Update-safe Git Folder Execution
+
+- [x] 7.1 Add a shared external JSON config schema and CLI initialization/validation commands with package-default, file, and non-empty override precedence.
+- [x] 7.2 Update all notebooks and jobs to use `config_path`, locate a full Git Folder checkout from the notebook Workspace path, and keep `CREATE` and `DELETE` outside the config schema.
+- [ ] 7.3 Put Git Folder setup before CLI and bundle setup in the README, then validate, deploy, and run the profiler with an external Workspace config.
+
 ## Workflow follow-up
 
 - Archive the OpenSpec change after implementation verification and review are complete.

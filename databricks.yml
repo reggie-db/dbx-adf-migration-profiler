@@ -13,6 +13,7 @@ sync:
   include:
     - notebooks/**
     - src/**
+    - config/**
   exclude:
     - tests/**
     - .github/**
