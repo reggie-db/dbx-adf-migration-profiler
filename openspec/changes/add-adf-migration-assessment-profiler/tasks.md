@@ -33,8 +33,8 @@
 ## 6. Integration Verification
 
 - [x] 6.1 Run unit tests, compilation, notebook contracts, strict OpenSpec validation, strict bundle validation, public-value scans, and prohibited-mutation scans.
-- [ ] 6.2 Commit and push the completed public implementation to `main`.
-- [ ] 6.3 Deploy with an explicit Databricks profile, run the opt-in setup/report/teardown lifecycle, inspect generated findings and plans, and independently verify cleanup.
+- [x] 6.2 Commit and push the completed public implementation to `main`.
+- [x] 6.3 Deploy with an explicit Databricks profile, run the opt-in setup/report/teardown lifecycle, inspect generated findings and plans, and independently verify cleanup.
 
 ## Workflow follow-up
 
