@@ -126,6 +126,18 @@ class PlannerTest(unittest.TestCase):
         self.assertIn("unapproved cloud resource task", violations)
         self.assertIn("diagnostic-derived target identifier", violations)
 
+    def test_plan_contract_allows_resource_creation_as_an_approval_blocker(self) -> None:
+        markdown = "\n\n".join(REQUIRED_PLAN_HEADINGS)
+        markdown += (
+            "\n\n### WP-01: Define configuration contract\n"
+            "- [ ] Add a repository-only configuration schema and validation tests.\n"
+            "\n| Open decision | Required validation |\n"
+            "| --- | --- |\n"
+            "| Approval to create secret scope | Organizational policy requires a separate approved change request. |"
+        )
+
+        self.assertNotIn("unapproved cloud resource task", _plan_contract_violations(markdown))
+
     def test_writes_plan_and_non_secret_metadata(self) -> None:
         result = PlanResult("# Strategy\n", "databricks-gpt-oss-120b", 2, "2026-12-02T00:00:00+00:00")
         with TemporaryDirectory() as directory:

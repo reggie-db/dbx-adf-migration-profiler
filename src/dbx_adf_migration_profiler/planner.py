@@ -150,9 +150,10 @@ FORBIDDEN_PLAN_PATTERNS = (
     (
         "unapproved cloud resource task",
         re.compile(
-            r"\b(?:create|provision|deploy|import|delete)\s+(?:an?\s+|the\s+)?(?:databricks\s+)?"
+            r"^\s*-\s*(?:\[\s*\]\s*)?(?:create|provision|deploy|import|delete)\s+"
+            r"(?:an?\s+|the\s+)?(?:databricks\s+)?"
             r"(?:secret\s+scope|cluster|job|workspace|schedule)\b",
-            re.IGNORECASE,
+            re.IGNORECASE | re.MULTILINE,
         ),
     ),
     ("diagnostic-derived target identifier", re.compile(r"translation-diagnostic[_-]credentials", re.IGNORECASE)),

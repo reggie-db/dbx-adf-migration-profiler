@@ -34,6 +34,8 @@ class NotebookContractTest(unittest.TestCase):
         self.assertIn("generate_migration_plan(", source)
         self.assertIn("write_migration_plan(", source)
         self.assertIn("build_assessment(", source)
+        self.assertIn("PIPELINE_DISPLAY", source)
+        self.assertIn("json.dumps(value, sort_keys=True, default=str)", source)
         self.assertIn("displayHTML(HTML_SUMMARY)", source)
         self.assertIn('ASSESSMENT_OUTPUTS["assessment_html"]', source)
         for prohibited in ("to_job(", "to_asset_bundle(", "create_sample_environment(", "delete_resource_group("):
