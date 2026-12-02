@@ -93,7 +93,11 @@ The project SHALL provide a separate sample-generation notebook that creates dis
 
 #### Scenario: Create assessment fixtures
 - **WHEN** the user supplies a subscription, location, unique run ID, authentication configuration, and the required create confirmation
-- **THEN** the notebook creates one dedicated resource group containing generic supported, constrained, and unsupported ADF scenarios
+- **THEN** the notebook creates generic supported, constrained, and unsupported ADF scenarios in a dedicated resource group by default
+
+#### Scenario: Resource-group quota is unavailable
+- **WHEN** the user explicitly supplies an existing non-production test resource group
+- **THEN** the notebook leaves the group unchanged and creates only the tagged fixture resources inside it
 
 #### Scenario: Missing confirmation
 - **WHEN** the create confirmation is absent or incorrect
@@ -104,14 +108,14 @@ The project SHALL provide a separate sample-generation notebook that creates dis
 - **THEN** no tenant, subscription, account, credential, or environment-specific resource value is present
 
 ### Requirement: Identify every disposable resource with ownership metadata
-The fixture generator SHALL tag the dedicated resource group and every top-level resource with the project identifier, unique run ID, purpose, and expiration timestamp.
+The fixture generator SHALL tag every top-level resource with the project identifier, unique run ID, purpose, and expiration timestamp, and SHALL apply the same tags to a dedicated resource group when it creates one.
 
 #### Scenario: Fixture creation completes
 - **WHEN** sample resources are created
 - **THEN** the resulting manifest records only non-secret identifiers and every managed top-level resource has matching ownership tags
 
 ### Requirement: Tear down only matching disposable fixtures
-The project SHALL provide a separate teardown notebook that deletes a fixture resource group only after exact delete confirmation and verification of its name, ownership tags, run ID, and contained top-level resources.
+The project SHALL provide a separate teardown notebook that requires exact delete confirmation and verifies deterministic fixture identity, ownership tags, and run ID before deletion.
 
 #### Scenario: Matching fixture teardown
 - **WHEN** the resource group and all contained top-level resources match the expected project and run ID tags
@@ -123,7 +127,11 @@ The project SHALL provide a separate teardown notebook that deletes a fixture re
 
 #### Scenario: Shared resource group
 - **WHEN** unrelated top-level resources are present in the fixture resource group
-- **THEN** teardown refuses to delete the resource group
+- **THEN** dedicated-mode teardown refuses to delete the resource group
+
+#### Scenario: Existing test resource group
+- **WHEN** the run used an explicitly supplied existing resource group and all expected fixture names and tags match
+- **THEN** teardown deletes only those fixture factories and leaves the resource group and unrelated resources unchanged
 
 ### Requirement: Avoid live Azure writes during automated validation
 Normal tests and CI SHALL validate fixture planning and teardown safeguards with fakes and SHALL NOT create or delete live Azure resources.

@@ -56,6 +56,8 @@ class AzureFixtureClient(Protocol):
 
     def list_top_level_resources(self, resource_group_name: str) -> list[dict[str, Any]]: ...
 
+    def delete_resource(self, resource_id: str, api_version: str) -> None: ...
+
     def delete_resource_group(self, name: str) -> None: ...
 
 
@@ -67,6 +69,7 @@ class SampleEnvironmentConfig:
     location: str
     run_id: str
     resource_group_prefix: str = DEFAULT_RESOURCE_GROUP_PREFIX
+    existing_resource_group_name: str = ""
     expires_hours: int = 8
 
     def __post_init__(self) -> None:
@@ -76,6 +79,10 @@ class SampleEnvironmentConfig:
             raise ValueError("run_id must be 3-32 lowercase letters, numbers, or hyphens")
         if not re.fullmatch(r"[a-z0-9][a-z0-9-]{2,39}", self.resource_group_prefix):
             raise ValueError("resource_group_prefix must be 3-40 lowercase letters, numbers, or hyphens")
+        if self.existing_resource_group_name and not re.fullmatch(
+            r"[A-Za-z0-9._()\-]{1,90}", self.existing_resource_group_name
+        ):
+            raise ValueError("existing_resource_group_name contains unsupported characters")
         if not self.location.strip():
             raise ValueError("location is required")
         if not 1 <= self.expires_hours <= 72:
@@ -83,7 +90,11 @@ class SampleEnvironmentConfig:
 
     @property
     def resource_group_name(self) -> str:
-        return f"{self.resource_group_prefix}-{self.run_id}"
+        return self.existing_resource_group_name or f"{self.resource_group_prefix}-{self.run_id}"
+
+    @property
+    def uses_existing_resource_group(self) -> bool:
+        return bool(self.existing_resource_group_name)
 
     def tags(self, *, now: datetime | None = None) -> dict[str, str]:
         created_at = now or datetime.now(UTC)
@@ -196,16 +207,19 @@ def create_sample_environment(
     confirmation: str,
     now: datetime | None = None,
 ) -> dict[str, Any]:
-    """Create one dedicated resource group and three definition-only ADF fixtures."""
+    """Create three definition-only ADF fixtures in a dedicated or existing resource group."""
 
     if confirmation != "CREATE":
         raise FixtureSafetyError('Sample creation requires confirmation="CREATE"')
 
     plan = build_sample_plan(config, now=now)
-    client.put_resource_group(
-        config.resource_group_name,
-        {"location": config.location, "tags": plan["tags"]},
-    )
+    if config.uses_existing_resource_group:
+        client.get_resource_group(config.resource_group_name)
+    else:
+        client.put_resource_group(
+            config.resource_group_name,
+            {"location": config.location, "tags": plan["tags"]},
+        )
     for factory in plan["factories"]:
         client.put_resource(
             factory["resource_id"],
@@ -222,6 +236,7 @@ def create_sample_environment(
         "run_id": plan["run_id"],
         "location": plan["location"],
         "resource_group_name": plan["resource_group_name"],
+        "resource_group_mode": "existing" if config.uses_existing_resource_group else "dedicated",
         "tags": plan["tags"],
         "factories": [
             {"name": item["name"], "scenario": item["scenario"], "pipeline_name": item["pipeline_name"]}
@@ -236,18 +251,39 @@ def teardown_sample_environment(
     *,
     confirmation: str,
 ) -> dict[str, Any]:
-    """Delete a fixture resource group only after proving exclusive ownership."""
+    """Delete owned fixtures after proving their identity and ownership."""
 
     if confirmation != "DELETE":
         raise FixtureSafetyError('Sample teardown requires confirmation="DELETE"')
 
-    resource_group = client.get_resource_group(config.resource_group_name)
-    _assert_matching_tags(resource_group.get("tags"), config.run_id, config.resource_group_name)
+    try:
+        resource_group = client.get_resource_group(config.resource_group_name)
+    except (KeyError, RuntimeError) as exc:
+        if _is_missing_resource_group_error(exc):
+            return {
+                "run_id": config.run_id,
+                "resource_group_name": config.resource_group_name,
+                "resource_group_mode": "existing" if config.uses_existing_resource_group else "dedicated",
+                "deleted": False,
+                "verified_resource_count": 0,
+                "status": "resource_group_absent",
+            }
+        raise
+
+    if not config.uses_existing_resource_group:
+        _assert_matching_tags(resource_group.get("tags"), config.run_id, config.resource_group_name)
 
     mismatches: list[str] = []
     resources = client.list_top_level_resources(config.resource_group_name)
+    expected_resources = {
+        item["resource_id"].casefold(): item for item in build_sample_plan(config)["factories"]
+    }
+    fixture_resources = []
     for resource in resources:
         resource_id = str(resource.get("id") or resource.get("name") or "unknown-resource")
+        if config.uses_existing_resource_group and resource_id.casefold() not in expected_resources:
+            continue
+        fixture_resources.append(resource)
         resource_type = str(resource.get("type") or "")
         if resource_type.casefold() != "microsoft.datafactory/factories":
             mismatches.append(f"{resource_id} has unexpected type {resource_type or 'unknown'}")
@@ -257,15 +293,30 @@ def teardown_sample_environment(
         except FixtureSafetyError as exc:
             mismatches.append(str(exc))
 
+    if config.uses_existing_resource_group:
+        found_ids = {
+            str(resource.get("id") or "").casefold()
+            for resource in fixture_resources
+        }
+        for resource_id in expected_resources:
+            if resource_id not in found_ids:
+                mismatches.append(f"{expected_resources[resource_id]['name']} is missing")
+
     if mismatches:
         raise FixtureSafetyError("Refusing teardown: " + "; ".join(mismatches))
 
-    client.delete_resource_group(config.resource_group_name)
+    if config.uses_existing_resource_group:
+        for resource in fixture_resources:
+            client.delete_resource(str(resource["id"]), DATA_FACTORY_API_VERSION)
+    else:
+        client.delete_resource_group(config.resource_group_name)
     return {
         "run_id": config.run_id,
         "resource_group_name": config.resource_group_name,
+        "resource_group_mode": "existing" if config.uses_existing_resource_group else "dedicated",
         "deleted": True,
-        "verified_resource_count": len(resources),
+        "verified_resource_count": len(fixture_resources),
+        "resource_group_deleted": not config.uses_existing_resource_group,
     }
 
 
@@ -348,6 +399,9 @@ class AzureRestClient:
         resource_id = f"/subscriptions/{self.subscription_id}/resourcegroups/{_quote(name)}"
         self._request("DELETE", resource_id, RESOURCE_GROUP_API_VERSION)
 
+    def delete_resource(self, resource_id: str, api_version: str) -> None:
+        self._request("DELETE", resource_id, api_version)
+
     def _request(
         self,
         method: str,
@@ -425,6 +479,13 @@ def _assert_matching_tags(tags: Any, run_id: str, resource_id: str) -> None:
     mismatched = [key for key, value in expected.items() if tags.get(key) != value]
     if mismatched:
         raise FixtureSafetyError(f"{resource_id} has mismatched tags: {', '.join(mismatched)}")
+
+
+def _is_missing_resource_group_error(exc: Exception) -> bool:
+    if isinstance(exc, KeyError):
+        return True
+    message = str(exc)
+    return "ResourceGroupNotFound" in message or "HTTP 404" in message
 
 
 def _quote(value: str) -> str:

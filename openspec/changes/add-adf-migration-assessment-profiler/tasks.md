@@ -40,7 +40,7 @@
 
 - [x] 7.1 Implement environment-neutral fixture configuration, deterministic generic ADF scenario definitions, required ownership tags, and an Azure client boundary; verify unit tests cover supported, constrained, unsupported, and missing-confirmation plans without live Azure calls.
 - [x] 7.2 Add a Databricks sample-generation notebook that reads Azure values from widgets, secrets, environment variables, or ignored `.env`, requires exact `CREATE` confirmation, and writes a non-secret manifest; verify its Python cells compile and tracked content contains no environment-specific Azure identifiers.
-- [x] 7.3 Add a Databricks teardown notebook that requires exact `DELETE` confirmation and refuses untagged, mismatched, or shared resource groups; verify fake-client tests cover successful deletion and every refusal path.
+- [x] 7.3 Add a Databricks teardown notebook that requires exact `DELETE` confirmation, verifies deterministic fixture names and tags, deletes dedicated groups only when exclusively owned, and supports tagged fixture-only cleanup in an existing test group; verify fake-client tests cover both modes and refusal paths.
 - [x] 7.4 Document fixture prerequisites, costs, expiration tags, manifest handling, and mandatory teardown while keeping tenant and subscription examples generic; verify documented names and settings match the delivered notebooks.
 
 ## Workflow follow-up

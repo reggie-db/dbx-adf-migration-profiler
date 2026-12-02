@@ -18,6 +18,7 @@ class FakeAzureClient:
         self.resource_group = None
         self.resources = []
         self.deleted = []
+        self.deleted_resources = []
         self.writes = []
 
     def put_resource_group(self, name, body):
@@ -48,6 +49,10 @@ class FakeAzureClient:
 
     def delete_resource_group(self, name):
         self.deleted.append(name)
+
+    def delete_resource(self, resource_id, api_version):
+        self.deleted_resources.append((resource_id, api_version))
+        self.resources = [resource for resource in self.resources if resource["id"] != resource_id]
 
 
 class AzureSamplePlanTest(unittest.TestCase):
@@ -98,6 +103,38 @@ class AzureSamplePlanTest(unittest.TestCase):
             self.assertEqual(set(result["arm_template_paths"]), {"supported", "constrained", "unsupported"})
             for path in result["arm_template_paths"].values():
                 self.assertTrue(path.endswith(".json"))
+
+    def test_existing_resource_group_mode_deletes_only_owned_fixtures(self) -> None:
+        config = SampleEnvironmentConfig(
+            subscription_id=self.config.subscription_id,
+            location=self.config.location,
+            run_id=self.config.run_id,
+            existing_resource_group_name="existing-test-rg",
+        )
+        client = FakeAzureClient()
+        client.resource_group = {"name": config.resource_group_name, "location": config.location, "tags": {}}
+        client.resources.append(
+            {
+                "id": "/subscriptions/example/resourceGroups/existing-test-rg/providers/Microsoft.Storage/storageAccounts/shared",
+                "type": "Microsoft.Storage/storageAccounts",
+                "tags": {},
+            }
+        )
+
+        create_sample_environment(client, config, confirmation="CREATE")
+        result = teardown_sample_environment(client, config, confirmation="DELETE")
+
+        self.assertEqual(result["resource_group_mode"], "existing")
+        self.assertFalse(result["resource_group_deleted"])
+        self.assertEqual(len(client.deleted_resources), 3)
+        self.assertEqual(client.deleted, [])
+        self.assertEqual(len(client.resources), 1)
+
+    def test_missing_resource_group_teardown_is_idempotent(self) -> None:
+        client = FakeAzureClient()
+        result = teardown_sample_environment(client, self.config, confirmation="DELETE")
+        self.assertEqual(result["status"], "resource_group_absent")
+        self.assertFalse(result["deleted"])
 
     def test_teardown_requires_exact_confirmation(self) -> None:
         client = FakeAzureClient()

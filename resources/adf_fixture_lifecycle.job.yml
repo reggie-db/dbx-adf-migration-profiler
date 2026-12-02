@@ -14,6 +14,8 @@ resources:
           default: replace-me
         - name: resource_group_prefix
           default: dbx-adf-profiler
+        - name: existing_resource_group_name
+          default: ""
         - name: secret_scope
           default: ""
         - name: access_token_secret_key
@@ -26,6 +28,7 @@ resources:
               subscription_id: "{{job.parameters.subscription_id}}"
               location: "{{job.parameters.location}}"
               resource_group_prefix: "{{job.parameters.resource_group_prefix}}"
+              existing_resource_group_name: "{{job.parameters.existing_resource_group_name}}"
               run_id: "{{job.parameters.run_id}}"
               expires_hours: "8"
               output_directory: /Workspace/Users/${workspace.current_user.userName}/dbx-adf-migration-profiler-tests/{{job.parameters.run_id}}
@@ -75,6 +78,7 @@ resources:
               subscription_id: "{{job.parameters.subscription_id}}"
               location: "{{job.parameters.location}}"
               resource_group_prefix: "{{job.parameters.resource_group_prefix}}"
+              existing_resource_group_name: "{{job.parameters.existing_resource_group_name}}"
               run_id: "{{job.parameters.run_id}}"
               secret_scope: "{{job.parameters.secret_scope}}"
               access_token_secret_key: "{{job.parameters.access_token_secret_key}}"

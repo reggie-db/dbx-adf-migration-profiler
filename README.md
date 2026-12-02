@@ -20,9 +20,9 @@ The summary is planning evidence, not a guarantee that a pipeline can run unchan
 - Python 3.12.
 - A notebook environment containing the upstream `wkmigrate` package and its Azure dependencies.
 - For live factory profiling, a service principal with read-only Data Factory access.
-- For optional fixture creation, an Azure subscription where the user has permission to create resource groups and Data Factory resources and where `Microsoft.DataFactory` is registered.
+- For optional fixture creation, an Azure subscription where the user has permission to create Data Factory resources and where `Microsoft.DataFactory` is registered. Dedicated mode also requires permission and quota to create a resource group.
 
-Do not use fixture creation in a production or shared resource group. The generator always creates a dedicated resource group and teardown refuses unrelated resources.
+Dedicated mode creates and removes a resource group. When resource-group quota is unavailable, existing-group mode can use a non-production test resource group; teardown leaves the group and unrelated resources unchanged and deletes only exact-name fixtures with matching ownership tags.
 
 ## Manual Databricks upload
 
@@ -59,7 +59,7 @@ Never add a real tenant ID, subscription ID, account name, credential, or enviro
 ### Create samples
 
 1. Open `notebooks/create_sample_adfs.ipynb`.
-2. Set `subscription_id`, `location`, and an optional `run_id`. A timestamp run ID is generated when it is blank.
+2. Set `subscription_id`, `location`, and an optional `run_id`. A timestamp run ID is generated when it is blank. Set `existing_resource_group_name` only when reusing a non-production test resource group.
 3. Configure `secret_scope` and the three secret key names when the notebook cannot use another `DefaultAzureCredential` source.
 4. Review the printed resource-group name.
 5. Set `confirm_create` to the exact value `CREATE` and run the final cell.
@@ -85,7 +85,7 @@ Run `notebooks/profile_adf_migration.ipynb` once for each factory from the manif
 3. Review the printed resource-group name.
 4. Set `confirm_delete` to the exact value `DELETE` and run the final cell.
 
-Teardown verifies the dedicated resource-group name, project ownership tag, run ID, purpose tag, resource types, and matching tags on every top-level resource. It refuses deletion if the resource group contains an untagged, mismatched, or unrelated resource.
+In dedicated mode, teardown verifies the resource-group name, project ownership tag, run ID, purpose tag, resource types, and matching tags on every top-level resource before deleting the group. In existing-group mode, teardown ignores unrelated resources, requires all three expected fixture names and ownership tags, and deletes those factories individually without changing or deleting the group.
 
 Azure may charge for resources or operations even when the factories are idle. Tear down samples as soon as testing is complete.
 
@@ -93,7 +93,7 @@ Azure may charge for resources or operations even when the factories are idle. T
 
 The bundle deploys only the read-only assessment job. It intentionally does not expose fixture creation or teardown as scheduled job tasks.
 
-For controlled end-to-end validation, the bundle also defines a manually invoked fixture lifecycle job. It requires runtime subscription, run ID, secret-scope, and token-key parameters. The job creates fixtures, profiles all three offline ARM templates, and runs guarded teardown with `ALL_DONE`. Do not schedule this job.
+For controlled end-to-end validation, the bundle also defines a manually invoked fixture lifecycle job. It requires runtime subscription, run ID, secret-scope, and token-key parameters. It accepts an optional `existing_resource_group_name` for subscriptions at resource-group quota. The job creates fixtures, profiles all three offline ARM templates, and runs guarded teardown with `ALL_DONE`. Do not schedule this job.
 
 Resolve and pass an explicit Databricks profile:
 
