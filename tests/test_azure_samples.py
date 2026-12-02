@@ -30,7 +30,14 @@ class FakeAzureClient:
 
     def put_resource(self, resource_id, api_version, body):
         self.writes.append(("resource", resource_id, api_version, body))
-        if "/pipelines/" not in resource_id:
+        child_resource_markers = (
+            "/pipelines/",
+            "/linkedservices/",
+            "/datasets/",
+            "/triggers/",
+            "/integrationruntimes/",
+        )
+        if not any(marker in resource_id for marker in child_resource_markers):
             self.resources.append(
                 {
                     "id": resource_id,
@@ -94,6 +101,23 @@ class AzureSamplePlanTest(unittest.TestCase):
     def test_create_and_teardown_matching_fixture(self) -> None:
         client = FakeAzureClient()
         manifest = create_sample_environment(client, self.config, confirmation="CREATE")
+        supported_writes = [
+            write[1]
+            for write in client.writes
+            if write[0] == "resource" and "supported" in write[1]
+        ]
+        self.assertLess(
+            next(index for index, resource_id in enumerate(supported_writes) if "/linkedservices/" in resource_id),
+            next(index for index, resource_id in enumerate(supported_writes) if "/datasets/" in resource_id),
+        )
+        self.assertLess(
+            next(index for index, resource_id in enumerate(supported_writes) if "/datasets/" in resource_id),
+            next(index for index, resource_id in enumerate(supported_writes) if "/pipelines/" in resource_id),
+        )
+        self.assertLess(
+            next(index for index, resource_id in enumerate(supported_writes) if "/pipelines/" in resource_id),
+            next(index for index, resource_id in enumerate(supported_writes) if "/triggers/" in resource_id),
+        )
         result = teardown_sample_environment(client, self.config, confirmation="DELETE")
         self.assertEqual(len(manifest["factories"]), 3)
         self.assertEqual(result["verified_resource_count"], 3)
@@ -135,6 +159,24 @@ class AzureSamplePlanTest(unittest.TestCase):
         self.assertEqual(len(client.deleted_resources), 3)
         self.assertEqual(client.deleted, [])
         self.assertEqual(len(client.resources), 1)
+
+    def test_existing_resource_group_teardown_cleans_partial_fixture_creation(self) -> None:
+        config = SampleEnvironmentConfig(
+            subscription_id=self.config.subscription_id,
+            location=self.config.location,
+            run_id=self.config.run_id,
+            existing_resource_group_name="existing-test-rg",
+        )
+        client = FakeAzureClient()
+        client.resource_group = {"name": config.resource_group_name, "location": config.location, "tags": {}}
+        create_sample_environment(client, config, confirmation="CREATE")
+        client.resources = client.resources[:1]
+
+        result = teardown_sample_environment(client, config, confirmation="DELETE")
+
+        self.assertEqual(result["verified_resource_count"], 1)
+        self.assertEqual(len(client.deleted_resources), 1)
+        self.assertEqual(client.resources, [])
 
     def test_missing_resource_group_teardown_is_idempotent(self) -> None:
         client = FakeAzureClient()

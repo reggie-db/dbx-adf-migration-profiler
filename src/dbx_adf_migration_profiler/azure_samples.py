@@ -263,11 +263,35 @@ def create_sample_environment(
             DATA_FACTORY_API_VERSION,
             {"location": config.location, "tags": plan["tags"], "properties": {}},
         )
+        definition_resources = sorted(
+            _offline_fixture_resources(factory),
+            key=lambda resource: _resource_creation_priority(str(resource["type"])),
+        )
+        for resource in definition_resources:
+            resource_type = str(resource["type"]).rsplit("/", 1)[-1]
+            if resource_type == "triggers":
+                continue
+            resource_name = str(resource["name"]).split("/", 1)[-1]
+            client.put_resource(
+                f"{factory['resource_id']}/{resource_type}/{_quote(resource_name)}",
+                str(resource["apiVersion"]),
+                {"properties": resource["properties"]},
+            )
         client.put_resource(
             factory["pipeline_resource_id"],
             DATA_FACTORY_API_VERSION,
             {"properties": factory["pipeline_properties"]},
         )
+        for resource in definition_resources:
+            resource_type = str(resource["type"]).rsplit("/", 1)[-1]
+            if resource_type != "triggers":
+                continue
+            resource_name = str(resource["name"]).split("/", 1)[-1]
+            client.put_resource(
+                f"{factory['resource_id']}/{resource_type}/{_quote(resource_name)}",
+                str(resource["apiVersion"]),
+                {"properties": resource["properties"]},
+            )
 
     return {
         "run_id": plan["run_id"],
@@ -329,15 +353,6 @@ def teardown_sample_environment(
             _assert_matching_tags(resource.get("tags"), config.run_id, resource_id)
         except FixtureSafetyError as exc:
             mismatches.append(str(exc))
-
-    if config.uses_existing_resource_group:
-        found_ids = {
-            str(resource.get("id") or "").casefold()
-            for resource in fixture_resources
-        }
-        for resource_id in expected_resources:
-            if resource_id not in found_ids:
-                mismatches.append(f"{expected_resources[resource_id]['name']} is missing")
 
     if mismatches:
         raise FixtureSafetyError("Refusing teardown: " + "; ".join(mismatches))
@@ -697,6 +712,18 @@ def _factory_name(config: SampleEnvironmentConfig, scenario: str) -> str:
     ).hexdigest()[:8]
     base = f"adf-{config.run_id}-{scenario}-{uniqueness}"
     return base[:63].rstrip("-")
+
+
+def _resource_creation_priority(resource_type: str) -> int:
+    child_type = resource_type.rsplit("/", 1)[-1].casefold()
+    return {
+        "linkedservices": 0,
+        "integrationruntimes": 1,
+        "datasets": 2,
+        "credentials": 3,
+        "dataflows": 4,
+        "triggers": 6,
+    }.get(child_type, 5)
 
 
 def _assert_matching_tags(tags: Any, run_id: str, resource_id: str) -> None:
