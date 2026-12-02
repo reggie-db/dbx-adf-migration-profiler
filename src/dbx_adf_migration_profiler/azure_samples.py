@@ -636,7 +636,7 @@ def _offline_fixture_resources(factory: dict[str, Any]) -> list[dict[str, Any]]:
             {
                 "type": "Microsoft.DataFactory/factories/integrationruntimes",
                 "apiVersion": DATA_FACTORY_API_VERSION,
-                "name": f"{factory_name}/auto_resolve_ir",
+                "name": f"{factory_name}/auto-resolve-ir",
                 "properties": {
                     "type": "Managed",
                     "typeProperties": {"computeProperties": {"location": "AutoResolve"}},
@@ -700,7 +700,7 @@ def _offline_fixture_resources(factory: dict[str, Any]) -> list[dict[str, Any]]:
         {
             "type": "Microsoft.DataFactory/factories/integrationruntimes",
             "apiVersion": DATA_FACTORY_API_VERSION,
-            "name": f"{factory_name}/self_hosted_ir",
+            "name": f"{factory_name}/self-hosted-ir",
             "properties": {"type": "SelfHosted", "typeProperties": {}},
         },
     ]

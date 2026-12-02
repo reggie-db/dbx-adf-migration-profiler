@@ -7,6 +7,7 @@ from dbx_adf_migration_profiler.azure_samples import (
     FixtureSafetyError,
     SampleEnvironmentConfig,
     StaticTokenCredential,
+    _offline_fixture_resources,
     build_sample_plan,
     create_sample_environment,
     render_fixture_html,
@@ -87,6 +88,14 @@ class AzureSamplePlanTest(unittest.TestCase):
         self.assertEqual(activities["supported"]["type"], "SetVariable")
         self.assertEqual(activities["constrained"]["type"], "ForEach")
         self.assertEqual(activities["unsupported"]["type"], "Wait")
+        integration_runtime_names = [
+            resource["name"].split("/", 1)[-1]
+            for factory in plan["factories"]
+            for resource in _offline_fixture_resources(factory)
+            if resource["type"].endswith("/integrationruntimes")
+        ]
+        self.assertTrue(integration_runtime_names)
+        self.assertTrue(all("_" not in name for name in integration_runtime_names))
 
     def test_static_token_credential_strips_secret_store_newlines(self) -> None:
         credential = StaticTokenCredential("  token-value\n")
