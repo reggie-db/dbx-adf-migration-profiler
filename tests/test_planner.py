@@ -1,12 +1,14 @@
 import json
 import unittest
-from tempfile import TemporaryDirectory
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 
 from dbx_adf_migration_profiler.planner import (
     DEFAULT_MODEL_CANDIDATES,
     PlanResult,
     REQUIRED_PLAN_HEADINGS,
+    _query_model,
     _plan_contract_violations,
     _prepare_plan_evidence,
     iter_evidence_chunks,
@@ -29,7 +31,39 @@ class FakeClient:
     serving_endpoints = FakeServingEndpoints()
 
 
+class LegacyServingEndpoints:
+    def __init__(self) -> None:
+        self.calls = []
+
+    def query(self, *, name, messages, max_tokens, temperature):
+        self.calls.append(
+            {
+                "name": name,
+                "messages": messages,
+                "max_tokens": max_tokens,
+                "temperature": temperature,
+            }
+        )
+        return SimpleNamespace(
+            choices=[SimpleNamespace(message=SimpleNamespace(content="# ADF Migration Implementation Plan"))]
+        )
+
+
+class LegacyClient:
+    def __init__(self) -> None:
+        self.serving_endpoints = LegacyServingEndpoints()
+
+
 class PlannerTest(unittest.TestCase):
+    def test_queries_model_when_sdk_does_not_support_usage_context(self) -> None:
+        client = LegacyClient()
+
+        content = _query_model(client, "databricks-gpt-oss-120b", "Build the plan", max_tokens=1024)
+
+        self.assertEqual(content, "# ADF Migration Implementation Plan")
+        self.assertEqual(len(client.serving_endpoints.calls), 1)
+        self.assertEqual(client.serving_endpoints.calls[0]["name"], "databricks-gpt-oss-120b")
+
     def test_resolves_override_or_strongest_available_open_weight_model(self) -> None:
         self.assertEqual(resolve_model("databricks-gpt-5-2", FakeClient()), "databricks-gpt-5-2")
         self.assertEqual(resolve_model("", FakeClient()), "databricks-gpt-oss-120b")

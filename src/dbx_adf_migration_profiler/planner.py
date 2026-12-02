@@ -402,16 +402,23 @@ def _replace_plan_only_terms(value: Any) -> Any:
 def _query_model(client: Any, model: str, prompt: str, *, max_tokens: int) -> str:
     from databricks.sdk.service.serving import ChatMessage, ChatMessageRole
 
-    response = client.serving_endpoints.query(
-        name=model,
-        messages=[
+    query_parameters = {
+        "name": model,
+        "messages": [
             ChatMessage(role=ChatMessageRole.SYSTEM, content=SYSTEM_PROMPT),
             ChatMessage(role=ChatMessageRole.USER, content=prompt),
         ],
-        max_tokens=max_tokens,
-        temperature=0.1,
-        usage_context={"project": "dbx-adf-migration-profiler", "operation": "migration-implementation-plan"},
-    )
+        "max_tokens": max_tokens,
+        "temperature": 0.1,
+        "usage_context": {"project": "dbx-adf-migration-profiler", "operation": "migration-implementation-plan"},
+    }
+    try:
+        response = client.serving_endpoints.query(**query_parameters)
+    except TypeError as exc:
+        if "unexpected keyword argument 'usage_context'" not in str(exc):
+            raise
+        query_parameters.pop("usage_context")
+        response = client.serving_endpoints.query(**query_parameters)
     choices = response.choices or []
     if not choices or choices[0].message is None or not choices[0].message.content:
         raise RuntimeError(f"Model endpoint {model} returned no migration-plan content")
